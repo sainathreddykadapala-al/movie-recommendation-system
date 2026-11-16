@@ -303,16 +303,26 @@ function createMovieCardElement(movie) {
 // ==========================================================================
 // 4. MOVIE DETAILS MODAL (CINEMATIC BACKDROP & FULL METADATA)
 // ==========================================================================
-function openMovieDetailsModal(movieId) {
+function openMovieDetailsModal(movieId, triggerBtn) {
     if (!movieId) return;
     const modalEl = document.getElementById('movieDetailModal');
     if (!modalEl) return;
     const modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
 
+    let originalHtml = '';
+    if (triggerBtn) {
+        originalHtml = triggerBtn.innerHTML;
+        triggerBtn.disabled = true;
+        triggerBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status"></span> Loading...';
+    }
+
     fetch(`/api/movie-details/${movieId}`)
         .then(res => res.json())
         .then(data => {
-            if (!data.success || !data.movie) return;
+            if (!data.success || !data.movie) {
+                alert('Could not load movie details.');
+                return;
+            }
             const m = data.movie;
 
             // Backdrop image
@@ -378,7 +388,16 @@ function openMovieDetailsModal(movieId) {
 
             modal.show();
         })
-        .catch(err => console.error('Details fetch error:', err));
+        .catch(err => {
+            console.error('Details fetch error:', err);
+            alert('A connection error occurred while loading movie details.');
+        })
+        .finally(() => {
+            if (triggerBtn) {
+                triggerBtn.disabled = false;
+                triggerBtn.innerHTML = originalHtml;
+            }
+        });
 }
 
 function initMovieDetailModals() {
@@ -388,7 +407,7 @@ function initMovieDetailModals() {
         if (btn) {
             e.preventDefault();
             const movieId = btn.getAttribute('data-movie-id');
-            if (movieId) openMovieDetailsModal(movieId);
+            if (movieId) openMovieDetailsModal(movieId, btn);
         }
     });
 }
@@ -885,7 +904,6 @@ function resolveMoviePosterAsync(containerEl, movieId, movieTitle) {
             }
         })
         .catch(() => {});
-}
 }
 
 function escapeHtml(text) {
