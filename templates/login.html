@@ -27,9 +27,6 @@
     <div class="login-bg-media"></div>
     <div class="login-bg-overlay"></div>
 
-    <!-- Three.js 3D Canvas for Background Atmosphere & Ambient Cyan Particles -->
-    <canvas id="threeCanvas" class="three-canvas"></canvas>
-
     <!-- Login Page Viewport -->
     <main class="login-page-wrapper">
         <div class="container-fluid h-100 px-3 px-lg-5">
@@ -138,22 +135,7 @@
         </div>
     </main>
 
-    <!-- Project Team Credits Footer Badge -->
-    <footer class="login-team-footer text-center" aria-label="Project Team Credits">
-        <div class="team-credits-pill">
-            <span class="team-badge-icon"><i class="fa-solid fa-clapperboard text-cyan"></i></span>
-            <span class="team-label text-secondary fs-xs text-uppercase letter-spacing-1 me-2">Project Team:</span>
-            <span class="team-member-name text-white fw-semibold">K.Sainath Reddy</span>
-            <span class="team-sep text-cyan mx-2">&bull;</span>
-            <span class="team-member-name text-white fw-semibold">K.Sarayu Reddy</span>
-            <span class="team-sep text-cyan mx-2">&bull;</span>
-            <span class="team-member-name text-white fw-semibold">S.Surya Teja</span>
-        </div>
-    </footer>
-
-    <!-- Three.js (r128 CDN) -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <!-- 3D Cinema Movie Scene (Three.js) -->
+    <!-- Login Form Interactivity & Validation -->
     <script src="{{ url_for('static', filename='js/login.js') }}"></script>
 </body>
 
