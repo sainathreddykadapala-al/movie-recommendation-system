@@ -15,128 +15,222 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <!-- FontAwesome 6 -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <!-- Custom Styles -->
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=4.0">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/login.css') }}?v=4.0">
+    <!-- Custom Styles with cache-busting -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=5.0">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/login.css') }}?v=5.0">
 </head>
 
-<body class="login-body">
+<body class="login-room-body">
 
-    <!-- Fullscreen Cinematic Background with Complete Uncropped Artwork -->
-    <div class="login-bg-media-blur"></div>
-    <div class="login-bg-media"></div>
-    <div class="login-bg-overlay"></div>
+    <!-- Living Room Ambience Background -->
+    <div class="living-room-bg"></div>
+    <div class="living-room-vignette"></div>
 
-    <!-- Login Page Viewport -->
-    <main class="login-page-wrapper">
-        <div class="container-fluid h-100 px-3 px-lg-5">
-            <div class="row h-100 align-items-center justify-content-end">
+    <!-- Main Viewport Centering Container -->
+    <main class="login-scene-wrapper">
 
-                <!-- Compact Glassmorphism Login Card with Electric-Blue Glowing Border -->
-                <div class="col-12 col-sm-10 col-md-7 col-lg-5 col-xl-4 mx-auto mx-lg-0 pe-lg-5">
-                    <div class="glass-login-card shadow-cyan-xl animate-card-entrance" id="loginFormWrapper">
+        <!-- Floating Frameless Glass Display Monitor (Reference Reproduction) -->
+        <div class="glass-display-monitor">
 
-                        <!-- Header inside card: Clean & Professional -->
-                        <div class="text-center mb-4">
-                            <div class="brand-badge-pill mb-2 d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill">
-                                <i class="fa-solid fa-film text-cyan"></i>
-                                <span class="font-outfit fw-bold text-white fs-sm">Cine<span class="text-cyan">Match</span> <span class="badge bg-cyan-subtle text-cyan fs-2xs">AI</span></span>
-                            </div>
-                            <h3 class="font-outfit fw-bold text-white mb-1">Welcome Back</h3>
-                            <p class="text-secondary fs-xs mb-0">Sign in to discover your next favourite movie.</p>
-                        </div>
+            <!-- Top Corner Control Action Buttons -->
+            <a href="{{ url_for('main.dashboard') }}" class="glass-corner-btn btn-top-left" title="Back to Home">
+                <i class="fa-solid fa-arrow-left"></i>
+            </a>
+            <a href="{{ url_for('main.dashboard') }}" class="glass-corner-btn btn-top-right" title="Close">
+                <i class="fa-solid fa-xmark"></i>
+            </a>
 
-                        <!-- Flash Messages inside Login Card -->
-                        {% with messages = get_flashed_messages(with_categories=true) %}
-                        {% if messages %}
-                        {% for category, message in messages %}
-                        <div class="alert alert-{{ category if category != 'error' else 'danger' }} alert-dismissible fade show border-0 glass-alert-card py-2 px-3 mb-3 fs-xs"
-                            role="alert">
-                            <div class="d-flex align-items-center gap-2">
-                                <i class="fa-solid fa-circle-exclamation text-danger"></i>
-                                <div>{{ message }}</div>
-                            </div>
-                            <button type="button" class="btn-close btn-close-white fs-2xs"
-                                data-bs-dismiss="alert"></button>
-                        </div>
-                        {% endfor %}
-                        {% endif %}
-                        {% endwith %}
-
-                        <!-- Functional Login Form -->
-                        <form action="{{ url_for('auth.login', next=request.args.get('next')) }}" method="POST"
-                            id="loginForm" novalidate>
-
-                            <!-- Email Input -->
-                            <div class="form-group mb-3">
-                                <label for="email"
-                                    class="form-label fs-xs text-uppercase letter-spacing-1 text-secondary-emphasis">Email</label>
-                                <div class="input-glow-wrapper">
-                                    <i class="fa-regular fa-envelope input-icon"></i>
-                                    <input type="email" class="form-control glass-input" id="email" name="email"
-                                        value="{{ email or '' }}" placeholder="student@university.edu" required
-                                        autocomplete="email">
-                                </div>
-                                <div class="invalid-feedback fs-2xs">Please provide a valid email.</div>
-                            </div>
-
-                            <!-- Password Input -->
-                            <div class="form-group mb-3">
-                                <div class="d-flex justify-content-between align-items-center mb-1">
-                                    <label for="password"
-                                        class="form-label fs-xs text-uppercase letter-spacing-1 text-secondary-emphasis mb-0">Password</label>
-                                    <a href="{{ url_for('auth.forgot_password') }}"
-                                        class="fs-2xs text-cyan hover-underline">Forgot Password?</a>
-                                </div>
-                                <div class="input-glow-wrapper">
-                                    <i class="fa-solid fa-lock input-icon"></i>
-                                    <input type="password" class="form-control glass-input pe-5" id="password"
-                                        name="password" placeholder="••••••••" required autocomplete="current-password">
-                                    <button type="button" class="btn-toggle-password" id="togglePasswordBtn"
-                                        aria-label="Toggle password visibility">
-                                        <i class="fa-regular fa-eye" id="togglePasswordIcon"></i>
-                                    </button>
-                                </div>
-                                <div class="invalid-feedback fs-2xs">Password is required.</div>
-                            </div>
-
-                            <!-- Remember Me Checkbox -->
-                            <div class="form-check mb-4">
-                                <input class="form-check-input glass-checkbox" type="checkbox" name="remember"
-                                    id="rememberMe">
-                                <label class="form-check-label fs-xs text-secondary user-select-none" for="rememberMe">
-                                    Remember Me
-                                </label>
-                            </div>
-
-                            <!-- Sign In Submit Button -->
-                            <button type="submit"
-                                class="btn btn-cyan-glow w-100 py-3 rounded-pill fw-semibold text-uppercase letter-spacing-1 font-outfit"
-                                id="submitBtn">
-                                <span class="btn-text">Sign In</span>
-                                <i class="fa-solid fa-arrow-right ms-2 btn-icon"></i>
-                            </button>
-
-                        </form>
-
-                        <!-- Create Account Link -->
-                        <div class="text-center mt-4 pt-3 border-top-subtle">
-                            <p class="fs-xs text-secondary mb-0">
-                                Don't have an account?
-                                <a href="{{ url_for('auth.register') }}"
-                                    class="text-cyan fw-semibold hover-underline ms-1">Create Account</a>
-                            </p>
-                        </div>
-
+            <!-- High-Resolution Movie Poster Gallery Grid (Background Layer inside Glass) -->
+            <div class="poster-gallery-grid">
+                <!-- Column 1 -->
+                <div class="poster-col">
+                    <div class="poster-card">
+                        <img src="https://image.tmdb.org/t/p/w500/f89U3ADr1oiB1s9GkdPOEpXUk5H.jpg" alt="The Matrix" loading="lazy">
+                    </div>
+                    <div class="poster-card">
+                        <img src="https://image.tmdb.org/t/p/w500/ty8TGRuvJLPUmAR1H1nRIsgwvim.jpg" alt="Gladiator" loading="lazy">
+                    </div>
+                    <div class="poster-card">
+                        <img src="https://image.tmdb.org/t/p/w500/z8onk7LV9MPk6zpmCe5Oo6upQ3b.jpg" alt="Pirates of the Caribbean" loading="lazy">
                     </div>
                 </div>
 
+                <!-- Column 2 -->
+                <div class="poster-col">
+                    <div class="poster-card">
+                        <img src="https://image.tmdb.org/t/p/w500/udDclJoHjfjb8Ekgsd4FDteOkCU.jpg" alt="Joker" loading="lazy">
+                    </div>
+                    <div class="poster-card">
+                        <img src="https://image.tmdb.org/t/p/w500/wE0I6efAW4cDDmZQWtwZMOW44EJ.jpg" alt="RRR" loading="lazy">
+                    </div>
+                    <div class="poster-card">
+                        <img src="https://image.tmdb.org/t/p/w500/oYuLEt3zVCKq57qu2F8dT7NIa6f.jpg" alt="Inception" loading="lazy">
+                    </div>
+                </div>
+
+                <!-- Column 3 -->
+                <div class="poster-col">
+                    <div class="poster-card">
+                        <img src="https://image.tmdb.org/t/p/w500/gEU2QniE6E77NI6lCU6MxlNBvIx.jpg" alt="Interstellar" loading="lazy">
+                    </div>
+                    <div class="poster-card">
+                        <img src="https://image.tmdb.org/t/p/w500/qJ2tW6WMUDux911r6m7haRef0WH.jpg" alt="The Dark Knight" loading="lazy">
+                    </div>
+                    <div class="poster-card">
+                        <img src="https://image.tmdb.org/t/p/w500/pB8BM7pdSp6B6Ih7QZ4DrQ3PmJK.jpg" alt="Fight Club" loading="lazy">
+                    </div>
+                </div>
+
+                <!-- Column 4 -->
+                <div class="poster-col">
+                    <div class="poster-card">
+                        <img src="https://image.tmdb.org/t/p/w500/xmbU4JTUm8rsdtn7Y3Fcm30GpeT.jpg" alt="Free Guy" loading="lazy">
+                    </div>
+                    <div class="poster-card">
+                        <img src="https://image.tmdb.org/t/p/w500/9BAjt8nSSms62uOVYn1t3C3dVto.jpg" alt="Baahubali" loading="lazy">
+                    </div>
+                    <div class="poster-card">
+                        <img src="https://image.tmdb.org/t/p/w500/d5iIlFn5s0ImszYzBPb8JPIfbXD.jpg" alt="Pulp Fiction" loading="lazy">
+                    </div>
+                </div>
+
+                <!-- Column 5 -->
+                <div class="poster-col">
+                    <div class="poster-card">
+                        <img src="https://image.tmdb.org/t/p/w500/gKY6q7SjCkAU6FqvqWybDYgUKIF.jpg" alt="Avatar" loading="lazy">
+                    </div>
+                    <div class="poster-card">
+                        <img src="https://image.tmdb.org/t/p/w500/gh4cZbhZxyTbgxQPxD0dOudNPTn.jpg" alt="Spider-Man" loading="lazy">
+                    </div>
+                    <div class="poster-card">
+                        <img src="https://image.tmdb.org/t/p/w500/or06FN3Dka5tukK1e9sl16pB3iy.jpg" alt="Avengers: Endgame" loading="lazy">
+                    </div>
+                </div>
             </div>
+
+            <!-- Soft Radial Dark Vignette over the Posters to Keep Login Box High-Contrast -->
+            <div class="poster-vignette-overlay"></div>
+
+            <!-- Centered Dark Glassmorphic Login Card (Exact Reference Styling) -->
+            <div class="glass-login-box shadow-2xl animate-card-entrance" id="loginFormWrapper">
+
+                <!-- Header: Clean "Sign In" Title -->
+                <div class="text-center mb-4">
+                    <h2 class="font-outfit fw-bold text-white mb-1">Sign In</h2>
+                </div>
+
+                <!-- Flash Messages -->
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                {% for category, message in messages %}
+                <div class="alert alert-{{ category if category != 'error' else 'danger' }} alert-dismissible fade show border-0 glass-alert-card py-2 px-3 mb-3 fs-xs"
+                    role="alert">
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="fa-solid fa-circle-exclamation text-danger"></i>
+                        <div>{{ message }}</div>
+                    </div>
+                    <button type="button" class="btn-close btn-close-white fs-2xs" data-bs-dismiss="alert"></button>
+                </div>
+                {% endfor %}
+                {% endif %}
+                {% endwith %}
+
+                <!-- Functional Login Form -->
+                <form action="{{ url_for('auth.login', next=request.args.get('next')) }}" method="POST" id="loginForm"
+                    novalidate>
+
+                    <!-- Email Input -->
+                    <div class="form-group mb-3">
+                        <input type="email" class="form-control ref-input" id="email" name="email"
+                            value="{{ email or '' }}" placeholder="Email or phone number" required autocomplete="email">
+                        <div class="invalid-feedback fs-2xs">Please provide a valid email.</div>
+                    </div>
+
+                    <!-- Password Input with Toggle -->
+                    <div class="form-group mb-3">
+                        <div class="position-relative">
+                            <input type="password" class="form-control ref-input pe-5" id="password"
+                                name="password" placeholder="Password" required autocomplete="current-password">
+                            <button type="button" class="btn-toggle-password" id="togglePasswordBtn"
+                                aria-label="Toggle password visibility">
+                                <i class="fa-regular fa-eye" id="togglePasswordIcon"></i>
+                            </button>
+                        </div>
+                        <div class="invalid-feedback fs-2xs">Password is required.</div>
+                    </div>
+
+                    <!-- Vibrant Blue Submit Button (Exact Reference Match) -->
+                    <button type="submit" class="btn btn-primary-blue w-100 py-3 fw-semibold font-outfit" id="submitBtn">
+                        <span class="btn-text">Sign In</span>
+                    </button>
+
+                    <!-- Remember Me & Need Help Links -->
+                    <div class="d-flex justify-content-between align-items-center mt-3 mb-4">
+                        <div class="form-check d-flex align-items-center mb-0">
+                            <input class="form-check-input ref-check" type="checkbox" name="remember" id="rememberMe">
+                            <label class="form-check-label fs-xs text-secondary user-select-none ms-1" for="rememberMe">
+                                Remember me
+                            </label>
+                        </div>
+                        <a href="{{ url_for('auth.forgot_password') }}" class="fs-xs text-secondary hover-white">
+                            Need help?
+                        </a>
+                    </div>
+
+                </form>
+
+                <!-- New to CineMatch Link -->
+                <div class="text-center mb-2">
+                    <p class="fs-xs text-secondary mb-0">
+                        New to CineMatch?
+                        <a href="{{ url_for('auth.register') }}" class="text-white fw-bold hover-underline ms-1">Sign up now</a>
+                    </p>
+                </div>
+
+                <!-- Footer disclaimer text -->
+                <div class="text-center">
+                    <p class="fs-2xs text-secondary opacity-75 mb-0 lh-sm">
+                        This academic project is powered by ML Recommendation Engine.
+                    </p>
+                </div>
+
+            </div>
+
+            <!-- Dark Translucent Footer Bar Across Bottom of Glass Monitor with Verified Team Names -->
+            <footer class="glass-footer-bar">
+                <div class="team-footer-content d-flex flex-column flex-md-row align-items-center justify-content-between gap-2">
+                    
+                    <!-- CineMatch AI Brand Icon -->
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="fa-solid fa-film text-cyan fs-5"></i>
+                        <span class="font-outfit fw-bold text-white fs-sm">Cine<span class="text-cyan">Match</span> <span class="badge bg-cyan-subtle text-cyan fs-2xs font-outfit">AI</span></span>
+                    </div>
+
+                    <!-- The Three Team Names Prominently Displayed in Center Capsule -->
+                    <div class="team-names-capsule d-inline-flex align-items-center justify-content-center flex-wrap gap-2 px-3 py-1 rounded-pill">
+                        <i class="fa-solid fa-users text-cyan fs-xs me-1"></i>
+                        <span class="team-label text-secondary fs-xs text-uppercase letter-spacing-1 me-1">Project Team:</span>
+                        <strong class="team-member text-white fs-xs">K. Sainath Reddy</strong>
+                        <span class="team-dot text-cyan mx-1">&bull;</span>
+                        <strong class="team-member text-white fs-xs">K. Sarayu Reddy</strong>
+                        <span class="team-dot text-cyan mx-1">&bull;</span>
+                        <strong class="team-member text-white fs-xs">S. Surya Teja</strong>
+                    </div>
+
+                    <!-- Project Academic Details -->
+                    <div class="text-secondary fs-2xs text-center text-md-end">
+                        <span>Batch 2026 &bull; Final Year Academic Project</span>
+                    </div>
+
+                </div>
+            </footer>
+
         </div>
+
     </main>
 
-    <!-- Login Form Interactivity & Validation -->
-    <script src="{{ url_for('static', filename='js/login.js') }}?v=4.0"></script>
+    <!-- Clean Form Interactivity & Validation Script -->
+    <script src="{{ url_for('static', filename='js/login.js') }}?v=5.0"></script>
 </body>
 
 </html>

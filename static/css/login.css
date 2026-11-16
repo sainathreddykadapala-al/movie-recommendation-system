@@ -1,272 +1,385 @@
-/* CineMatch AI - Clean Animated Login Scene (Reference Reproduction) */
+/* CineMatch AI - Clean Modern Glass Monitor Login Scene (Reference Reproduction) */
 
 :root {
-    --bg-black: #000000;
+    --bg-dark: #0b0e14;
+    --blue-action: #0052ff;
+    --blue-hover: #0043d9;
     --cyan-primary: #00f0ff;
-    --cyan-secondary: #0070f3;
-    --cyan-glow: rgba(0, 240, 255, 0.45);
-    --card-bg: rgba(9, 13, 23, 0.88);
-    --card-border: #00f0ff;
     --text-primary: #f8fafc;
     --text-secondary: #94a3b8;
 }
 
-body.login-body {
-    background-color: #000000;
+body.login-room-body {
+    background-color: var(--bg-dark);
     color: var(--text-primary);
     font-family: 'Inter', sans-serif;
     height: 100vh;
     width: 100vw;
-    overflow: hidden;
-    position: relative;
     margin: 0;
     padding: 0;
+    overflow: hidden;
+    position: relative;
 }
 
 /* ========================================================
-   CINEMATIC FULLSCREEN BACKGROUND WITH COMPLETE UNCROPPED ARTWORK
+   LIVING ROOM AMBIENCE BACKDROP (Modern Warm Interior)
    ======================================================== */
-.login-bg-media-blur {
+.living-room-bg {
     position: fixed;
     top: 0;
     left: 0;
     width: 100vw;
     height: 100vh;
-    background: url('../images/cinematch-logo.png') no-repeat center center;
+    background: url('../images/cinema_living_room_bg.jpg') no-repeat center center;
     background-size: cover;
     z-index: 0;
     pointer-events: none;
-    filter: brightness(0.35) contrast(1.1) blur(24px);
-    transform: scale(1.08); /* hide blur vignette edges */
+    filter: brightness(0.88) contrast(1.08);
 }
 
-.login-bg-media {
+.living-room-vignette {
     position: fixed;
-    top: 15px;
-    bottom: 20px;
-    left: 20px;
-    right: 20px;
-    background: url('../images/cinematch-logo.png') no-repeat center bottom;
-    background-size: contain; /* 100% complete image is guaranteed visible without cropping */
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0.15) 0%, rgba(0, 0, 0, 0.6) 100%);
     z-index: 1;
     pointer-events: none;
-    filter: brightness(1.0) contrast(1.05);
 }
 
-.login-bg-overlay {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100vw;
-    height: 100vh;
-    background: linear-gradient(to right, rgba(0, 0, 0, 0) 0%, rgba(2, 6, 23, 0.12) 45%, rgba(0, 0, 0, 0.65) 80%, rgba(0, 0, 0, 0.85) 100%);
-    z-index: 2;
-    pointer-events: none;
-}
-
-/* Three.js 3D Character & Background Canvas */
-.three-canvas {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100vw;
-    height: 100vh;
-    z-index: 2;
-    pointer-events: none; /* Canvas doesn't block clicks */
-}
-
-/* Subtle Electric-Blue Radial Glow */
-.ambient-glow {
-    position: fixed;
-    border-radius: 50%;
-    filter: blur(150px);
-    pointer-events: none;
-    z-index: 3;
-    opacity: 0.28;
-}
-
-.cyan-glow {
-    top: 15%;
-    left: 15%;
-    width: 550px;
-    height: 550px;
-    background: radial-gradient(circle, #00d2ff, transparent 70%);
-}
-
-/* Login Page Viewport */
-.login-page-wrapper {
+/* Main Viewport Centering Wrapper */
+.login-scene-wrapper {
     position: relative;
     z-index: 10;
-    min-height: 100vh;
+    width: 100vw;
+    height: 100vh;
     display: flex;
     align-items: center;
-    padding: 1.5rem 0;
+    justify-content: center;
+    padding: 1.5rem;
+    box-sizing: border-box;
 }
-
-
 
 /* ========================================================
-   COMPACT LOGIN CARD WITH ELECTRIC-BLUE GLOWING BORDER
+   FLOATING FRAMELESS GLASS DISPLAY MONITOR
    ======================================================== */
-.glass-login-card {
-    background: var(--card-bg);
-    backdrop-filter: blur(22px);
-    -webkit-backdrop-filter: blur(22px);
-    border: 1.8px solid var(--card-border);
-    border-radius: 20px;
-    padding: 2.25rem 2rem;
+.glass-display-monitor {
     position: relative;
-    box-shadow: 0 0 35px rgba(0, 240, 255, 0.45), 0 20px 60px rgba(0, 0, 0, 0.95), inset 0 0 15px rgba(0, 240, 255, 0.12);
-    transition: transform 0.3s ease, box-shadow 0.3s ease;
-    max-width: 410px;
-    margin-left: auto;
+    width: 94vw;
+    max-width: 1140px;
+    height: min(88vh, 760px);
+    border-radius: 26px;
+    overflow: hidden;
+    background: rgba(18, 24, 38, 0.45);
+    backdrop-filter: blur(22px) saturate(135%);
+    -webkit-backdrop-filter: blur(22px) saturate(135%);
+    border: 1.5px solid rgba(255, 255, 255, 0.35);
+    box-shadow: 0 35px 85px rgba(0, 0, 0, 0.85), inset 0 1px 2px rgba(255, 255, 255, 0.45), 0 0 45px rgba(0, 112, 243, 0.12);
+    display: flex;
+    flex-direction: column;
 }
 
-.glass-login-card:hover {
-    box-shadow: 0 0 50px rgba(0, 240, 255, 0.65), 0 25px 70px rgba(0, 0, 0, 1), inset 0 0 20px rgba(0, 240, 255, 0.2);
+/* Top Glass Glare Reflection */
+.glass-display-monitor::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 42%;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.03) 45%, transparent 65%);
+    pointer-events: none;
+    z-index: 3;
 }
 
-/* Entrance Animation */
-@keyframes cardEntrance {
-    0% {
-        opacity: 0;
-        transform: translateY(25px) scale(0.97);
-    }
-    100% {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-    }
+/* Corner Action Buttons (Back & Close) */
+.glass-corner-btn {
+    position: absolute;
+    z-index: 25;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: rgba(10, 14, 22, 0.7);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    color: #f8fafc;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.9rem;
+    text-decoration: none;
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.animate-card-entrance {
-    animation: cardEntrance 0.75s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+.btn-top-left {
+    top: 22px;
+    left: 24px;
 }
 
-
-
-@media (max-width: 991px) {
-    .login-brand-logo-container {
-        top: 0.75rem;
-        max-width: 95vw;
-    }
-    .project-header-logo {
-        max-height: 80px;
-    }
+.btn-top-right {
+    top: 22px;
+    right: 24px;
 }
 
-@media (max-width: 576px) {
-    .login-brand-logo-container {
-        top: 0.5rem;
-    }
-    .project-header-logo {
-        max-height: 65px;
-    }
+.glass-corner-btn:hover {
+    background: rgba(255, 255, 255, 0.2);
+    color: #ffffff;
+    transform: scale(1.08);
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+}
+
+/* ========================================================
+   HIGH-RESOLUTION MOVIE POSTER GALLERY GRID (Background Layer)
+   ======================================================== */
+.poster-gallery-grid {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 60px;
+    display: flex;
+    gap: 14px;
+    padding: 22px 26px;
+    overflow: hidden;
+    z-index: 1;
+    pointer-events: none;
+}
+
+.poster-col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+}
+
+.poster-card {
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7);
+    background: #090d16;
+    aspect-ratio: 2 / 3;
+    flex-shrink: 0;
+}
+
+.poster-card img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    filter: brightness(0.72) contrast(1.1);
+    transition: filter 0.3s ease;
+}
+
+/* Soft Radial Vignette Overlay over the Posters */
+.poster-vignette-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 60px;
+    z-index: 2;
+    pointer-events: none;
+    background: radial-gradient(circle at 50% 48%, rgba(12, 16, 26, 0.85) 0%, rgba(7, 10, 18, 0.5) 55%, rgba(4, 6, 12, 0.88) 100%);
+}
+
+/* ========================================================
+   CENTERED DARK GLASSMORPHIC LOGIN CARD (Exact Reference)
+   ======================================================== */
+.glass-login-box {
+    position: absolute;
+    top: 48%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 15;
+    width: 90%;
+    max-width: 380px;
+    background: rgba(14, 18, 28, 0.94);
+    backdrop-filter: blur(32px);
+    -webkit-backdrop-filter: blur(32px);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 14px;
+    padding: 2.2rem 2rem;
+    box-shadow: 0 25px 65px rgba(0, 0, 0, 0.95), 0 0 35px rgba(0, 82, 255, 0.15);
 }
 
 /* Input Fields */
-.input-glow-wrapper {
-    position: relative;
-    display: flex;
-    align-items: center;
-}
-
-.input-icon {
-    position: absolute;
-    left: 1.1rem;
-    color: #64748b;
-    font-size: 0.95rem;
-    transition: color 0.3s ease;
-    pointer-events: none;
-    z-index: 5;
-}
-
-.glass-input {
-    background: rgba(15, 23, 42, 0.65) !important;
-    border: 1px solid rgba(148, 163, 184, 0.2) !important;
-    border-radius: 12px !important;
+.ref-input {
+    background: rgba(45, 52, 68, 0.88) !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
     color: #f8fafc !important;
-    padding: 0.75rem 1rem 0.75rem 2.8rem !important;
-    font-size: 0.9rem !important;
-    transition: all 0.3s ease !important;
+    border-radius: 6px !important;
+    padding: 0.8rem 1rem !important;
+    font-size: 0.92rem !important;
+    transition: all 0.2s ease !important;
 }
 
-.glass-input::placeholder {
-    color: #475569 !important;
-    font-size: 0.85rem;
+.ref-input::placeholder {
+    color: #94a3b8 !important;
+    font-size: 0.86rem;
 }
 
-.glass-input:focus {
-    background: rgba(15, 23, 42, 0.9) !important;
-    border-color: var(--cyan-primary) !important;
-    box-shadow: 0 0 20px rgba(0, 240, 255, 0.3) !important;
-}
-
-.glass-input:focus + .input-icon,
-.input-glow-wrapper:focus-within .input-icon {
-    color: var(--cyan-primary);
+.ref-input:focus {
+    background: rgba(45, 52, 68, 1) !important;
+    border-color: var(--blue-action) !important;
+    box-shadow: 0 0 0 2px rgba(0, 82, 255, 0.35) !important;
+    outline: none !important;
 }
 
 /* Password Toggle */
 .btn-toggle-password {
     position: absolute;
-    right: 0.8rem;
+    right: 0.75rem;
+    top: 50%;
+    transform: translateY(-50%);
     background: transparent;
     border: none;
-    color: #64748b;
-    padding: 0.4rem;
+    color: #94a3b8;
+    padding: 0.35rem;
     cursor: pointer;
-    font-size: 0.95rem;
+    font-size: 0.92rem;
     transition: color 0.2s ease;
     z-index: 5;
 }
 
 .btn-toggle-password:hover {
-    color: var(--cyan-primary);
+    color: #f8fafc;
 }
 
 /* Checkbox */
-.glass-checkbox {
-    background-color: rgba(15, 23, 42, 0.8) !important;
-    border-color: rgba(148, 163, 184, 0.3) !important;
-    border-radius: 6px !important;
+.ref-check {
+    background-color: rgba(45, 52, 68, 0.85) !important;
+    border: 1px solid rgba(255, 255, 255, 0.25) !important;
+    border-radius: 4px !important;
 }
 
-.glass-checkbox:checked {
-    background-color: var(--cyan-primary) !important;
-    border-color: var(--cyan-primary) !important;
+.ref-check:checked {
+    background-color: var(--blue-action) !important;
+    border-color: var(--blue-action) !important;
 }
 
-/* Electric-Blue Submit Button */
-.btn-cyan-glow {
-    background: linear-gradient(135deg, #00f0ff, #0070f3);
+/* Vibrant Royal Blue Action Button */
+.btn-primary-blue {
+    background: var(--blue-action);
     border: none;
-    color: #030712;
-    font-weight: 700;
-    box-shadow: 0 0 25px rgba(0, 240, 255, 0.4);
-    transition: all 0.3s ease;
+    color: #ffffff;
+    font-weight: 600;
+    font-size: 0.98rem;
+    border-radius: 6px;
+    box-shadow: 0 4px 18px rgba(0, 82, 255, 0.45);
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
     cursor: pointer;
 }
 
-.btn-cyan-glow:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 0 35px rgba(0, 240, 255, 0.65);
-    color: #000;
+.btn-primary-blue:hover {
+    background: var(--blue-hover);
+    color: #ffffff;
+    box-shadow: 0 6px 24px rgba(0, 82, 255, 0.65);
+    transform: translateY(-1px);
 }
 
-.btn-cyan-glow:active {
+.btn-primary-blue:active {
     transform: translateY(0);
 }
 
-.glass-alert-card {
-    background: rgba(239, 68, 68, 0.15);
-    border: 1px solid rgba(239, 68, 68, 0.3);
-    color: #fca5a5;
-    border-radius: 12px;
+.hover-white {
+    transition: color 0.2s ease;
 }
 
-/* Brand Badge inside Card */
-.brand-badge-pill {
-    background: rgba(0, 240, 255, 0.08);
-    border: 1px solid rgba(0, 240, 255, 0.28);
-    box-shadow: 0 0 15px rgba(0, 240, 255, 0.15);
+.hover-white:hover {
+    color: #ffffff !important;
+}
+
+.glass-alert-card {
+    background: rgba(239, 68, 68, 0.18);
+    border: 1px solid rgba(239, 68, 68, 0.35);
+    color: #fca5a5;
+    border-radius: 8px;
+}
+
+/* ========================================================
+   BOTTOM TRANSLUCENT BAR ACROSS GLASS MONITOR WITH VERIFIED NAMES
+   ======================================================== */
+.glass-footer-bar {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 20;
+    background: rgba(7, 10, 18, 0.94);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    padding: 0.75rem 1.6rem;
+    border-bottom-left-radius: 26px;
+    border-bottom-right-radius: 26px;
+}
+
+.team-names-capsule {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(0, 240, 255, 0.3);
+    padding: 0.35rem 1.2rem;
+    border-radius: 50px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+    transition: all 0.3s ease;
+}
+
+.team-names-capsule:hover {
+    border-color: var(--cyan-primary);
+    box-shadow: 0 0 20px rgba(0, 240, 255, 0.35);
+}
+
+.team-label {
+    color: #94a3b8;
+    font-size: 0.72rem;
+    font-weight: 600;
+}
+
+.team-member {
+    color: #f8fafc;
+    font-size: 0.82rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+}
+
+.team-dot {
+    color: var(--cyan-primary);
+    font-size: 0.75rem;
+}
+
+/* Responsive adjustments */
+@media (max-width: 991px) {
+    .glass-display-monitor {
+        width: 96vw;
+        height: auto;
+        min-height: 92vh;
+        border-radius: 20px;
+    }
+    .poster-gallery-grid {
+        gap: 10px;
+        padding: 15px;
+    }
+    .btn-top-left {
+        top: 14px;
+        left: 14px;
+    }
+    .btn-top-right {
+        top: 14px;
+        right: 14px;
+    }
+    .glass-login-box {
+        position: relative;
+        top: auto;
+        left: auto;
+        transform: none;
+        margin: 4.5rem auto 5rem;
+        padding: 1.8rem 1.5rem;
+    }
+    .glass-footer-bar {
+        border-bottom-left-radius: 20px;
+        border-bottom-right-radius: 20px;
+        padding: 0.65rem 1rem;
+    }
 }
