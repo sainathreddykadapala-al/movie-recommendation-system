@@ -1,532 +1,567 @@
 /**
- * CineMatch AI - 3D Character Walking Animation Controller
- * Reproduces reference visual animation:
- * - 3D cartoon boy with red cap, glasses, dark hoodie, dark trousers, sneakers
- * - Walks naturally from left to right
- * - Stops beside the electric-blue glowing login card
- * - Natural idle movements upon arrival
+ * CineMatch AI - 3D Cinema Movie Scene (Three.js)
+ * 
+ * Features:
+ * - 3D Metallic Golden Film Reel with rotating spool, spoke windows, and curving film ribbon
+ * - 3D Director's Clapperboard with chalk markings and angled striped clapper stick
+ * - Volumetric Projector Light Beam with additive cyan glow
+ * - Cinematic floating dust motes / light particles
+ * - Interactive mouse parallax camera tracking
+ * - Preserves complete login form functionality and responsive scaling
  */
 
 document.addEventListener('DOMContentLoaded', () => {
-    initThreeScene();
+    initThreeCinemaScene();
     initLoginForm();
 });
 
 // ==========================================
-// 1. THREE.JS 3D SCENE & ARTICULATED CHARACTER
+// 1. THREE.JS 3D CINEMA STAGE
 // ==========================================
 let scene, camera, renderer;
-let characterGroup, headGroup, capGroup, eyesGroup;
-let leftArmGroup, rightArmGroup, leftLegGroup, rightLegGroup, torsoGroup;
-let leftLowerLeg, rightLowerLeg, leftForearm, rightForearm;
-let particlesMesh, groundSpotlight;
+let cinemaStageGroup, filmReelGroup, filmReelSpinNode, clapperboardGroup;
+let projectorBeamGroup, particlesGeometry, particlesMesh;
+let mouseX = 0, mouseY = 0;
+let clock;
 
-let walkCycleTime = 0;
-let idleTime = 0;
-let walkBlend = 1.0; // 1.0 = walking, 0.0 = full idle
-let isWalking = true;
-let walkSpeed = 2.4; // smooth, realistic walking velocity
-let startX = -10.5;  // offscreen left
-let targetX = -4.5;   // positioned elegantly on the left stage, leaving center logo & title completely unobstructed
-let currentX = startX;
-
-function initThreeScene() {
+function initThreeCinemaScene() {
     const canvas = document.getElementById('threeCanvas');
     if (!canvas) return;
 
-    // 1. Scene setup with transparent background so cinematic artwork shows through
+    clock = new THREE.Clock();
+
+    // 1. Scene setup
     scene = new THREE.Scene();
 
     // 2. Camera setup
     camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
-    camera.position.set(0, 1.1, 10.2);
+    camera.position.set(0, 0.5, 10.5);
 
-    // 3. Renderer with transparent background and antialiasing
+    // 3. WebGL Renderer with transparency & high pixel ratio
     renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
-    renderer.setClearColor(0x000000, 0); // 100% transparent canvas
+    renderer.setClearColor(0x000000, 0);
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-    // 4. Cinematic Lighting
-    const ambientLight = new THREE.AmbientLight(0x1e293b, 1.2);
+    // 4. Cinematic Stage Lighting
+    const ambientLight = new THREE.AmbientLight(0x0f172a, 1.4);
     scene.add(ambientLight);
 
-    // Key Light
-    const keyLight = new THREE.DirectionalLight(0xfff7ed, 1.5);
-    keyLight.position.set(3, 7, 6);
+    // Golden Key Spotlight
+    const keyLight = new THREE.DirectionalLight(0xfff5ea, 2.2);
+    keyLight.position.set(4, 7, 6);
     keyLight.castShadow = true;
     scene.add(keyLight);
 
-    // Electric-Blue Rim / Accent Light (Left side)
-    const rimLight = new THREE.PointLight(0x00f0ff, 4.5, 20);
-    rimLight.position.set(-8, 3, 3);
-    scene.add(rimLight);
+    // Cyan Electric Rim Light
+    const cyanRimLight = new THREE.PointLight(0x00f0ff, 4.2, 22);
+    cyanRimLight.position.set(-7, 2, 4);
+    scene.add(cyanRimLight);
 
-    // Electric-Blue Fill Light (Right side)
-    const fillLight = new THREE.PointLight(0x0070f3, 2.5, 15);
-    fillLight.position.set(5, 1, 2);
-    scene.add(fillLight);
+    // Deep Magenta / Purple Fill Light for cinematic dual-tonality
+    const magentaFillLight = new THREE.PointLight(0xa855f7, 2.2, 18);
+    magentaFillLight.position.set(2, -3, 3);
+    scene.add(magentaFillLight);
 
-    // Ground Spotlight directly where character stops
-    groundSpotlight = new THREE.SpotLight(0x00f0ff, 2.2, 12, Math.PI / 4, 0.5, 1);
-    groundSpotlight.position.set(targetX, 6, 0);
-    groundSpotlight.target.position.set(targetX, -2.0, 0);
-    scene.add(groundSpotlight);
-    scene.add(groundSpotlight.target);
+    // Overhead Spotlight
+    const stageSpot = new THREE.SpotLight(0x00f0ff, 2.0, 16, Math.PI / 4, 0.5, 1);
+    stageSpot.position.set(-3.5, 7, 2);
+    stageSpot.target.position.set(-3.5, 0, 0);
+    scene.add(stageSpot);
+    scene.add(stageSpot.target);
 
-    // 5. Construct 3D Cartoon Boy
-    createCartoonBoy();
+    // 5. Construct 3D Cinema Props Group
+    cinemaStageGroup = new THREE.Group();
+    updateStagePosition();
+    scene.add(cinemaStageGroup);
 
-    // 6. Subtle Electric-Blue Ambient Particles
-    createCinematicParticles();
+    // Add Film Reel, Clapperboard, Projector Beam, and Floating Particles
+    create3DFilmReel();
+    create3DClapperboard();
+    createProjectorBeam();
+    createAtmosphericParticles();
 
-    // Resize handling
+    // 6. Event Listeners
     window.addEventListener('resize', onWindowResize);
-
-    // Mouse movement interaction for dynamic head tracking
     window.addEventListener('mousemove', onMouseMove);
 
-    // Interactive replay: clicking anywhere outside the login form replays the walk animation
-    window.addEventListener('click', (e) => {
-        if (!e.target.closest('#loginFormWrapper') && !isWalking && walkBlend <= 0.05) {
-            currentX = startX;
-            isWalking = true;
-            walkBlend = 1.0;
-            idleTime = 0;
-            if (characterGroup) {
-                characterGroup.position.x = startX;
-                characterGroup.rotation.y = Math.PI / 2;
-            }
-        }
-    });
-
-    // Animation Loop
+    // Start Animation Loop
     animate();
 }
 
 /**
- * 3D Cartoon Boy Character Construction
- * Appearance: Red cap, Glasses, Dark hoodie, Dark trousers, Sneakers.
+ * Update 3D Stage Position based on viewport width
+ * Ensures props are prominently displayed on desktop and gracefully shifted on smaller screens.
  */
-function createCartoonBoy() {
-    characterGroup = new THREE.Group();
-    characterGroup.position.set(startX, -2.0, 0);
-    characterGroup.rotation.y = Math.PI / 2; // Facing right while walking
-    characterGroup.scale.set(0.95, 0.95, 0.95);
+function updateStagePosition() {
+    if (!cinemaStageGroup) return;
+    const width = window.innerWidth;
+    if (width >= 1200) {
+        cinemaStageGroup.position.set(-3.6, 0.2, 0);
+        cinemaStageGroup.scale.set(1.0, 1.0, 1.0);
+        cinemaStageGroup.visible = true;
+    } else if (width >= 992) {
+        cinemaStageGroup.position.set(-2.8, 0.1, -0.5);
+        cinemaStageGroup.scale.set(0.85, 0.85, 0.85);
+        cinemaStageGroup.visible = true;
+    } else if (width >= 768) {
+        cinemaStageGroup.position.set(-1.8, 1.2, -2.5);
+        cinemaStageGroup.scale.set(0.65, 0.65, 0.65);
+        cinemaStageGroup.visible = true;
+    } else {
+        // Mobile screens: subtle background presence
+        cinemaStageGroup.position.set(0, 1.8, -4.0);
+        cinemaStageGroup.scale.set(0.5, 0.5, 0.5);
+        cinemaStageGroup.visible = true;
+    }
+}
+
+/**
+ * 3D Golden Film Reel Construction
+ */
+function create3DFilmReel() {
+    filmReelGroup = new THREE.Group();
+    filmReelGroup.position.set(-0.4, 0.6, 0.4);
+    filmReelGroup.rotation.set(0.2, -0.32, 0.08);
+
+    // Spinning container node
+    filmReelSpinNode = new THREE.Group();
+    filmReelGroup.add(filmReelSpinNode);
 
     // Materials
-    const skinMaterial = new THREE.MeshStandardMaterial({
-        color: 0xffd1b3,
-        roughness: 0.5,
-        metalness: 0.05
+    const goldMaterial = new THREE.MeshStandardMaterial({
+        color: 0xd4af37,
+        metalness: 0.88,
+        roughness: 0.24,
+        emissive: 0x1f1704,
+        emissiveIntensity: 0.2
     });
 
-    const hoodieMaterial = new THREE.MeshStandardMaterial({
-        color: 0x111827, // Dark Charcoal/Black hoodie
-        roughness: 0.8,
-        metalness: 0.1
+    const innerHubMaterial = new THREE.MeshStandardMaterial({
+        color: 0x334155,
+        metalness: 0.9,
+        roughness: 0.3
     });
 
-    const capMaterial = new THREE.MeshStandardMaterial({
-        color: 0xd90429, // Red Cap
-        roughness: 0.6,
-        metalness: 0.05
+    const filmStockMaterial = new THREE.MeshStandardMaterial({
+        color: 0x140e0b,
+        roughness: 0.35,
+        metalness: 0.15
     });
 
-    const trousersMaterial = new THREE.MeshStandardMaterial({
-        color: 0x1e293b, // Dark navy/slate trousers
-        roughness: 0.85
+    const windowHoleMaterial = new THREE.MeshStandardMaterial({
+        color: 0x05070e,
+        metalness: 0.5,
+        roughness: 0.5
     });
 
-    const shoeWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 });
-    const shoeRedMat = new THREE.MeshStandardMaterial({ color: 0xef233c, roughness: 0.5 });
-    const glassesFrameMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.2, metalness: 0.8 });
+    const flangeRadius = 2.0;
+    const flangeThickness = 0.04;
+    const reelGap = 0.45;
 
-    // ----------------------------------------
-    // TORSO (Dark Hoodie)
-    // ----------------------------------------
-    torsoGroup = new THREE.Group();
-    torsoGroup.position.y = 1.35;
+    // Front Flange
+    const frontFlangeGeom = new THREE.CylinderGeometry(flangeRadius, flangeRadius, flangeThickness, 48);
+    const frontFlange = new THREE.Mesh(frontFlangeGeom, goldMaterial);
+    frontFlange.position.y = reelGap / 2;
+    filmReelSpinNode.add(frontFlange);
 
-    // Main torso
-    const torsoGeo = new THREE.CylinderGeometry(0.38, 0.34, 0.8, 16);
-    const torsoMesh = new THREE.Mesh(torsoGeo, hoodieMaterial);
-    torsoMesh.castShadow = true;
-    torsoGroup.add(torsoMesh);
+    // Back Flange
+    const backFlangeGeom = new THREE.CylinderGeometry(flangeRadius, flangeRadius, flangeThickness, 48);
+    const backFlange = new THREE.Mesh(backFlangeGeom, goldMaterial);
+    backFlange.position.y = -reelGap / 2;
+    filmReelSpinNode.add(backFlange);
 
-    // Front Kangaroo Pocket
-    const pocketGeo = new THREE.BoxGeometry(0.36, 0.22, 0.18);
-    const pocketMesh = new THREE.Mesh(pocketGeo, hoodieMaterial);
-    pocketMesh.position.set(0, -0.15, 0.26);
-    pocketMesh.rotation.x = 0.1;
-    torsoGroup.add(pocketMesh);
+    // Outer Rims for extra depth
+    const outerRimGeom = new THREE.TorusGeometry(flangeRadius, 0.05, 16, 48);
+    const frontRim = new THREE.Mesh(outerRimGeom, goldMaterial);
+    frontRim.rotation.x = Math.PI / 2;
+    frontRim.position.y = reelGap / 2 + 0.02;
+    filmReelSpinNode.add(frontRim);
 
-    // Hoodie Neck Collar
-    const collarGeo = new THREE.TorusGeometry(0.24, 0.09, 12, 24);
-    const collarMesh = new THREE.Mesh(collarGeo, hoodieMaterial);
-    collarMesh.position.set(0, 0.42, 0);
-    collarMesh.rotation.x = Math.PI / 2;
-    torsoGroup.add(collarMesh);
+    const backRim = new THREE.Mesh(outerRimGeom, goldMaterial);
+    backRim.rotation.x = Math.PI / 2;
+    backRim.position.y = -reelGap / 2 - 0.02;
+    filmReelSpinNode.add(backRim);
 
-    // Drawstrings
-    const stringGeo = new THREE.CylinderGeometry(0.012, 0.012, 0.25, 8);
-    const leftString = new THREE.Mesh(stringGeo, shoeWhiteMat);
-    leftString.position.set(-0.08, 0.25, 0.32);
-    const rightString = new THREE.Mesh(stringGeo, shoeWhiteMat);
-    rightString.position.set(0.08, 0.25, 0.32);
-    torsoGroup.add(leftString);
-    torsoGroup.add(rightString);
+    // Central Spindle Hub
+    const hubGeom = new THREE.CylinderGeometry(0.55, 0.55, reelGap + 0.1, 32);
+    const hubMesh = new THREE.Mesh(hubGeom, innerHubMaterial);
+    filmReelSpinNode.add(hubMesh);
 
-    // ----------------------------------------
-    // HEAD & FACE
-    // ----------------------------------------
-    headGroup = new THREE.Group();
-    headGroup.position.set(0, 0.72, 0);
+    // Wound Film Roll
+    const filmRollGeom = new THREE.CylinderGeometry(1.48, 1.48, reelGap - 0.02, 48);
+    const filmRollMesh = new THREE.Mesh(filmRollGeom, filmStockMaterial);
+    filmReelSpinNode.add(filmRollMesh);
 
-    // Head base
-    const headGeo = new THREE.SphereGeometry(0.36, 24, 24);
-    headGeo.scale(1, 1.05, 1);
-    const headMesh = new THREE.Mesh(headGeo, skinMaterial);
-    headMesh.castShadow = true;
-    headGroup.add(headMesh);
+    // 5 Circular Spoke Windows cut into each flange
+    const holeRadius = 0.38;
+    const holeDistance = 1.15;
+    const holeGeom = new THREE.CylinderGeometry(holeRadius, holeRadius, flangeThickness * 1.5, 24);
 
-    // Ears
-    const earGeo = new THREE.SphereGeometry(0.08, 12, 12);
-    earGeo.scale(0.5, 1, 0.8);
-    const leftEar = new THREE.Mesh(earGeo, skinMaterial);
-    leftEar.position.set(-0.36, 0.02, 0);
-    const rightEar = new THREE.Mesh(earGeo, skinMaterial);
-    rightEar.position.set(0.36, 0.02, 0);
-    headGroup.add(leftEar);
-    headGroup.add(rightEar);
+    for (let i = 0; i < 5; i++) {
+        const angle = i * (Math.PI * 2 / 5);
+        const hx = Math.cos(angle) * holeDistance;
+        const hz = Math.sin(angle) * holeDistance;
 
-    // Hair peeking under the cap
-    const hairMat = new THREE.MeshStandardMaterial({ color: 0x271e16, roughness: 0.9 });
-    const hairFringeGeo = new THREE.BoxGeometry(0.32, 0.09, 0.12);
-    const hairFringe = new THREE.Mesh(hairFringeGeo, hairMat);
-    hairFringe.position.set(0, 0.2, 0.32);
-    hairFringe.rotation.x = 0.2;
-    headGroup.add(hairFringe);
+        // Front holes
+        const frontHole = new THREE.Mesh(holeGeom, windowHoleMaterial);
+        frontHole.position.set(hx, reelGap / 2, hz);
+        filmReelSpinNode.add(frontHole);
 
-    // Eyes
-    eyesGroup = new THREE.Group();
-    eyesGroup.position.set(0, 0.04, 0.32);
-
-    const eyeWhiteGeo = new THREE.SphereGeometry(0.065, 16, 16);
-    eyeWhiteGeo.scale(1, 1.15, 0.5);
-    const eyeWhiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-
-    const pupilGeo = new THREE.SphereGeometry(0.038, 12, 12);
-    pupilGeo.scale(1, 1, 0.4);
-    const pupilMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
-
-    const leftEyeWhite = new THREE.Mesh(eyeWhiteGeo, eyeWhiteMat);
-    leftEyeWhite.position.x = -0.12;
-    const leftPupil = new THREE.Mesh(pupilGeo, pupilMat);
-    leftPupil.position.set(-0.12, 0, 0.035);
-    eyesGroup.add(leftEyeWhite);
-    eyesGroup.add(leftPupil);
-
-    const rightEyeWhite = new THREE.Mesh(eyeWhiteGeo, eyeWhiteMat);
-    rightEyeWhite.position.x = 0.12;
-    const rightPupil = new THREE.Mesh(pupilGeo, pupilMat);
-    rightPupil.position.set(0.12, 0, 0.035);
-    eyesGroup.add(rightEyeWhite);
-    eyesGroup.add(rightPupil);
-
-    headGroup.add(eyesGroup);
-
-    // GLASSES
-    const glassesGroup = new THREE.Group();
-    glassesGroup.position.set(0, 0.04, 0.34);
-
-    const frameGeo = new THREE.TorusGeometry(0.09, 0.016, 12, 24);
-    const leftFrame = new THREE.Mesh(frameGeo, glassesFrameMat);
-    leftFrame.position.x = -0.125;
-    const rightFrame = new THREE.Mesh(frameGeo, glassesFrameMat);
-    rightFrame.position.x = 0.125;
-
-    const bridgeGeo = new THREE.BoxGeometry(0.08, 0.016, 0.016);
-    const bridge = new THREE.Mesh(bridgeGeo, glassesFrameMat);
-    bridge.position.y = 0.01;
-
-    glassesGroup.add(leftFrame);
-    glassesGroup.add(rightFrame);
-    glassesGroup.add(bridge);
-    headGroup.add(glassesGroup);
-
-    // RED CAP
-    capGroup = new THREE.Group();
-    capGroup.position.set(0, 0.22, 0);
-
-    const capDomeGeo = new THREE.SphereGeometry(0.385, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.52);
-    const capDome = new THREE.Mesh(capDomeGeo, capMaterial);
-    capDome.castShadow = true;
-    capGroup.add(capDome);
-
-    const visorGeo = new THREE.CylinderGeometry(0.42, 0.44, 0.035, 24, 1, false, -Math.PI * 0.28, Math.PI * 0.56);
-    const visor = new THREE.Mesh(visorGeo, capMaterial);
-    visor.position.set(0, 0.02, 0.26);
-    visor.rotation.x = 0.15;
-    visor.castShadow = true;
-    capGroup.add(visor);
-
-    const buttonGeo = new THREE.SphereGeometry(0.035, 12, 12);
-    const buttonMesh = new THREE.Mesh(buttonGeo, shoeWhiteMat);
-    buttonMesh.position.y = 0.38;
-    capGroup.add(buttonMesh);
-
-    capGroup.rotation.x = -0.12;
-    headGroup.add(capGroup);
-
-    torsoGroup.add(headGroup);
-
-    // ----------------------------------------
-    // ARMS
-    // ----------------------------------------
-    leftArmGroup = new THREE.Group();
-    leftArmGroup.position.set(-0.44, 0.25, 0);
-
-    const upperArmGeo = new THREE.CylinderGeometry(0.09, 0.08, 0.35, 12);
-    const leftUpperArm = new THREE.Mesh(upperArmGeo, hoodieMaterial);
-    leftUpperArm.position.y = -0.175;
-    leftArmGroup.add(leftUpperArm);
-
-    leftForearm = new THREE.Group();
-    leftForearm.position.y = -0.35;
-    const forearmGeo = new THREE.CylinderGeometry(0.08, 0.075, 0.32, 12);
-    const leftForearmMesh = new THREE.Mesh(forearmGeo, hoodieMaterial);
-    leftForearmMesh.position.y = -0.16;
-    leftForearm.add(leftForearmMesh);
-
-    const handGeo = new THREE.SphereGeometry(0.075, 12, 12);
-    const leftHand = new THREE.Mesh(handGeo, skinMaterial);
-    leftHand.position.y = -0.34;
-    leftForearm.add(leftHand);
-
-    leftArmGroup.add(leftForearm);
-    torsoGroup.add(leftArmGroup);
-
-    rightArmGroup = new THREE.Group();
-    rightArmGroup.position.set(0.44, 0.25, 0);
-
-    const rightUpperArm = new THREE.Mesh(upperArmGeo, hoodieMaterial);
-    rightUpperArm.position.y = -0.175;
-    rightArmGroup.add(rightUpperArm);
-
-    rightForearm = new THREE.Group();
-    rightForearm.position.y = -0.35;
-    const rightForearmMesh = new THREE.Mesh(forearmGeo, hoodieMaterial);
-    rightForearmMesh.position.y = -0.16;
-    rightForearm.add(rightForearmMesh);
-
-    const rightHand = new THREE.Mesh(handGeo, skinMaterial);
-    rightHand.position.y = -0.34;
-    rightForearm.add(rightHand);
-
-    rightArmGroup.add(rightForearm);
-    torsoGroup.add(rightArmGroup);
-
-    characterGroup.add(torsoGroup);
-
-    // ----------------------------------------
-    // LEGS & SNEAKERS
-    // ----------------------------------------
-    leftLegGroup = new THREE.Group();
-    leftLegGroup.position.set(-0.18, 0.95, 0);
-
-    const thighGeo = new THREE.CylinderGeometry(0.12, 0.105, 0.42, 12);
-    const leftThigh = new THREE.Mesh(thighGeo, trousersMaterial);
-    leftThigh.position.y = -0.21;
-    leftThigh.castShadow = true;
-    leftLegGroup.add(leftThigh);
-
-    leftLowerLeg = new THREE.Group();
-    leftLowerLeg.position.y = -0.42;
-
-    const calfGeo = new THREE.CylinderGeometry(0.105, 0.09, 0.4, 12);
-    const leftCalf = new THREE.Mesh(calfGeo, trousersMaterial);
-    leftCalf.position.y = -0.2;
-    leftLowerLeg.add(leftCalf);
-
-    const leftSneaker = createSneaker(shoeWhiteMat, shoeRedMat);
-    leftSneaker.position.set(0, -0.42, 0.06);
-    leftLowerLeg.add(leftSneaker);
-
-    leftLegGroup.add(leftLowerLeg);
-    characterGroup.add(leftLegGroup);
-
-    rightLegGroup = new THREE.Group();
-    rightLegGroup.position.set(0.18, 0.95, 0);
-
-    const rightThigh = new THREE.Mesh(thighGeo, trousersMaterial);
-    rightThigh.position.y = -0.21;
-    rightThigh.castShadow = true;
-    rightLegGroup.add(rightThigh);
-
-    rightLowerLeg = new THREE.Group();
-    rightLowerLeg.position.y = -0.42;
-
-    const rightCalf = new THREE.Mesh(calfGeo, trousersMaterial);
-    rightCalf.position.y = -0.2;
-    rightLowerLeg.add(rightCalf);
-
-    const rightSneaker = createSneaker(shoeWhiteMat, shoeRedMat);
-    rightSneaker.position.set(0, -0.42, 0.06);
-    rightLowerLeg.add(rightSneaker);
-
-    rightLegGroup.add(rightLowerLeg);
-    characterGroup.add(rightLegGroup);
-
-    scene.add(characterGroup);
-}
-
-function createSneaker(whiteMat, redMat) {
-    const sneakerGroup = new THREE.Group();
-
-    const soleGeo = new THREE.BoxGeometry(0.18, 0.06, 0.36);
-    const sole = new THREE.Mesh(soleGeo, whiteMat);
-    sneakerGroup.add(sole);
-
-    const bodyGeo = new THREE.BoxGeometry(0.17, 0.14, 0.32);
-    const body = new THREE.Mesh(bodyGeo, redMat);
-    body.position.set(0, 0.08, -0.01);
-    sneakerGroup.add(body);
-
-    const toeGeo = new THREE.SphereGeometry(0.085, 12, 12);
-    toeGeo.scale(1, 0.7, 1);
-    const toe = new THREE.Mesh(toeGeo, whiteMat);
-    toe.position.set(0, 0.05, 0.14);
-    sneakerGroup.add(toe);
-
-    return sneakerGroup;
-}
-
-function createCinematicParticles() {
-    const particleCount = 100;
-    const geometry = new THREE.BufferGeometry();
-    const positions = new Float32Array(particleCount * 3);
-
-    for (let i = 0; i < particleCount * 3; i += 3) {
-        positions[i] = (Math.random() - 0.5) * 22;
-        positions[i + 1] = (Math.random() - 0.5) * 14;
-        positions[i + 2] = (Math.random() - 0.5) * 10;
+        // Back holes
+        const backHole = new THREE.Mesh(holeGeom, windowHoleMaterial);
+        backHole.position.set(hx, -reelGap / 2, hz);
+        filmReelSpinNode.add(backHole);
     }
 
-    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    // Curving Loose Film Ribbon Tail flowing downwards
+    createCurvingFilmRibbon(filmReelGroup);
 
-    const material = new THREE.PointsMaterial({
+    cinemaStageGroup.add(filmReelGroup);
+}
+
+/**
+ * Creates an unspooling loose film ribbon curving gently off the reel
+ */
+function createCurvingFilmRibbon(parentGroup) {
+    const curvePoints = [
+        new THREE.Vector3(1.3, -0.1, 0),
+        new THREE.Vector3(1.7, -0.6, 0.3),
+        new THREE.Vector3(1.5, -1.3, 0.5),
+        new THREE.Vector3(0.9, -1.9, 0.7),
+        new THREE.Vector3(0.3, -2.4, 0.9)
+    ];
+
+    const curve = new THREE.CatmullRomCurve3(curvePoints);
+    const ribbonGeom = new THREE.TubeGeometry(curve, 28, 0.16, 8, false);
+    const ribbonMaterial = new THREE.MeshStandardMaterial({
+        color: 0x0f172a,
+        roughness: 0.3,
+        metalness: 0.2,
+        emissive: 0x00f0ff,
+        emissiveIntensity: 0.08
+    });
+
+    const ribbonMesh = new THREE.Mesh(ribbonGeom, ribbonMaterial);
+    ribbonMesh.scale.set(1, 0.15, 1); // Flatten into a wide film strip
+    parentGroup.add(ribbonMesh);
+}
+
+/**
+ * 3D Director's Clapperboard Construction
+ */
+function create3DClapperboard() {
+    clapperboardGroup = new THREE.Group();
+    clapperboardGroup.position.set(1.5, -1.0, 0.9);
+    clapperboardGroup.rotation.set(0.12, -0.32, -0.06);
+
+    const slateWidth = 2.4;
+    const slateHeight = 1.5;
+    const slateDepth = 0.08;
+    const stickHeight = 0.28;
+
+    // 1. Main Slate Body with Chalk Markings
+    const slateTexture = generateClapperSlateTexture();
+    const slateMaterial = new THREE.MeshStandardMaterial({
+        map: slateTexture,
+        roughness: 0.65,
+        metalness: 0.15
+    });
+
+    const bodyMatArray = [
+        new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.5 }), // right
+        new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.5 }), // left
+        new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.5 }), // top
+        new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.5 }), // bottom
+        slateMaterial,                                                       // front (chalkboard face)
+        new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.5 })  // back
+    ];
+
+    const slateGeom = new THREE.BoxGeometry(slateWidth, slateHeight, slateDepth);
+    const slateMesh = new THREE.Mesh(slateGeom, bodyMatArray);
+    slateMesh.position.y = -slateHeight / 2;
+    clapperboardGroup.add(slateMesh);
+
+    // 2. Clapper Sticks (Black & White / Cyan Diagonal Hazard Stripes)
+    const stripesTexture = generateStripesTexture();
+    const stickMaterial = new THREE.MeshStandardMaterial({
+        map: stripesTexture,
+        roughness: 0.4,
+        metalness: 0.2
+    });
+
+    // Lower Stationary Stick (flush with top of slate)
+    const lowerStickGeom = new THREE.BoxGeometry(slateWidth, stickHeight, slateDepth * 1.15);
+    const lowerStickMesh = new THREE.Mesh(lowerStickGeom, stickMaterial);
+    lowerStickMesh.position.set(0, stickHeight / 2, 0);
+    clapperboardGroup.add(lowerStickMesh);
+
+    // Upper Hinged Clapper Stick (angled up at ~22 degrees)
+    const upperStickPivot = new THREE.Group();
+    upperStickPivot.position.set(-slateWidth / 2, stickHeight, 0); // pivot at left hinge
+    clapperboardGroup.add(upperStickPivot);
+
+    const upperStickGeom = new THREE.BoxGeometry(slateWidth, stickHeight, slateDepth * 1.15);
+    const upperStickMesh = new THREE.Mesh(upperStickGeom, stickMaterial);
+    upperStickMesh.position.set(slateWidth / 2, stickHeight / 2, 0);
+    upperStickPivot.add(upperStickMesh);
+
+    // Set open angle
+    upperStickPivot.rotation.z = 0.38; // ~22 degrees open
+
+    // Hinge Pin / Screw
+    const hingePinGeom = new THREE.CylinderGeometry(0.08, 0.08, slateDepth * 1.6, 16);
+    const hingePinMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.9, roughness: 0.2 });
+    const hingePin = new THREE.Mesh(hingePinGeom, hingePinMat);
+    hingePin.rotation.x = Math.PI / 2;
+    upperStickPivot.add(hingePin);
+
+    cinemaStageGroup.add(clapperboardGroup);
+}
+
+/**
+ * Generates Procedural 2D Canvas Texture for Clapperboard Markings
+ */
+function generateClapperSlateTexture() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 320;
+    const ctx = canvas.getContext('2d');
+
+    // Slate Background (Dark Slate)
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(0, 0, 512, 320);
+
+    // Border line
+    ctx.strokeStyle = 'rgba(0, 240, 255, 0.4)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(12, 12, 488, 296);
+
+    // Title Header
+    ctx.fillStyle = '#00f0ff';
+    ctx.font = 'bold 32px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('CINEMATCH AI', 256, 54);
+
+    // Horizontal divider
+    ctx.strokeStyle = 'rgba(0, 240, 255, 0.6)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(20, 72);
+    ctx.lineTo(492, 72);
+    ctx.stroke();
+
+    // Production Line
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '14px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('PRODUCTION', 30, 100);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 19px sans-serif';
+    ctx.fillText('MOVIE RECOMMENDATION SYSTEM', 30, 126);
+
+    // Scene / Take Grid lines
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.3)';
+    ctx.beginPath();
+    ctx.moveTo(20, 146);
+    ctx.lineTo(492, 146);
+    ctx.moveTo(256, 146);
+    ctx.lineTo(256, 236);
+    ctx.moveTo(20, 236);
+    ctx.lineTo(492, 236);
+    ctx.stroke();
+
+    // SCENE Box
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '13px sans-serif';
+    ctx.fillText('SCENE', 30, 172);
+    ctx.fillStyle = '#00f0ff';
+    ctx.font = 'bold 40px monospace';
+    ctx.fillText('01', 30, 218);
+
+    // TAKE Box
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '13px sans-serif';
+    ctx.fillText('TAKE', 276, 172);
+    ctx.fillStyle = '#00f0ff';
+    ctx.font = 'bold 40px monospace';
+    ctx.fillText('01', 276, 218);
+
+    // DIRECTOR & DATE Bottom Bar
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '13px sans-serif';
+    ctx.fillText('DIRECTOR: AI ENGINE', 30, 274);
+    ctx.fillText('DATE: 2026', 360, 274);
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.anisotropy = 4;
+    return texture;
+}
+
+/**
+ * Generates Procedural Alternating Diagonal Hazard Stripes Texture
+ */
+function generateStripesTexture() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+
+    // Base dark background
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(0, 0, 512, 64);
+
+    // Alternating white/cyan stripes
+    ctx.fillStyle = '#f8fafc';
+    const stripeW = 44;
+    for (let x = -80; x < 600; x += stripeW * 2) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x + stripeW, 0);
+        ctx.lineTo(x + stripeW - 24, 64);
+        ctx.lineTo(x - 24, 64);
+        ctx.closePath();
+        ctx.fill();
+    }
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    return texture;
+}
+
+/**
+ * Volumetric Cinema Projector Light Cone
+ */
+function createProjectorBeam() {
+    projectorBeamGroup = new THREE.Group();
+    projectorBeamGroup.position.set(-6.5, 4.8, -1.0);
+    projectorBeamGroup.rotation.set(0.42, 0.25, -0.65);
+
+    // Open-ended glowing cone
+    const coneGeom = new THREE.ConeGeometry(3.6, 12, 32, 1, true);
+    const coneMat = new THREE.MeshBasicMaterial({
         color: 0x00f0ff,
-        size: 0.05,
         transparent: true,
-        opacity: 0.45,
+        opacity: 0.075,
+        side: THREE.DoubleSide,
+        depthWrite: false,
         blending: THREE.AdditiveBlending
     });
 
-    particlesMesh = new THREE.Points(geometry, material);
+    const coneMesh = new THREE.Mesh(coneGeom, coneMat);
+    coneMesh.position.y = -6;
+    projectorBeamGroup.add(coneMesh);
+
+    // Glowing Projector Lens Mesh
+    const lensGeom = new THREE.SphereGeometry(0.35, 16, 16);
+    const lensMat = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.85
+    });
+    const lensMesh = new THREE.Mesh(lensGeom, lensMat);
+    projectorBeamGroup.add(lensMesh);
+
+    cinemaStageGroup.add(projectorBeamGroup);
+}
+
+/**
+ * Cinematic Floating Dust Particles / Light Motes
+ */
+function createAtmosphericParticles() {
+    const particleCount = 220;
+    particlesGeometry = new THREE.BufferGeometry();
+    const positions = new Float32Array(particleCount * 3);
+    const velocities = new Float32Array(particleCount);
+
+    for (let i = 0; i < particleCount; i++) {
+        positions[i * 3] = (Math.random() - 0.5) * 12 - 2;   // x spread across stage
+        positions[i * 3 + 1] = (Math.random() - 0.5) * 8;     // y spread
+        positions[i * 3 + 2] = (Math.random() - 0.5) * 6 + 1; // z spread
+        velocities[i] = 0.2 + Math.random() * 0.4;
+    }
+
+    particlesGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    particlesGeometry.userData = { velocities: velocities };
+
+    // Canvas particle texture (soft circle)
+    const pCanvas = document.createElement('canvas');
+    pCanvas.width = 32;
+    pCanvas.height = 32;
+    const pCtx = pCanvas.getContext('2d');
+    const grad = pCtx.createRadialGradient(16, 16, 0, 16, 16, 16);
+    grad.addColorStop(0, 'rgba(0, 240, 255, 1)');
+    grad.addColorStop(0.5, 'rgba(0, 240, 255, 0.4)');
+    grad.addColorStop(1, 'rgba(0, 240, 255, 0)');
+    pCtx.fillStyle = grad;
+    pCtx.fillRect(0, 0, 32, 32);
+
+    const pTexture = new THREE.CanvasTexture(pCanvas);
+
+    const particlesMaterial = new THREE.PointsMaterial({
+        size: 0.12,
+        map: pTexture,
+        transparent: true,
+        opacity: 0.65,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+    });
+
+    particlesMesh = new THREE.Points(particlesGeometry, particlesMaterial);
     scene.add(particlesMesh);
 }
 
-// ==========================================
-// ==========================================
-// 2. CONTINUOUS WALKING ANIMATION LOOP
-// ==========================================
-let clock = new THREE.Clock();
-let mouseX = 0, mouseY = 0;
-
+/**
+ * Render & Animation Loop
+ */
 function animate() {
     requestAnimationFrame(animate);
 
-    const delta = Math.min(clock.getDelta(), 0.08); // smooth delta
+    const delta = clock.getDelta();
     const elapsed = clock.getElapsedTime();
 
-    if (particlesMesh) {
-        particlesMesh.rotation.y = elapsed * 0.012;
+    // 1. Continuous axial spin of Golden Film Reel
+    if (filmReelSpinNode) {
+        filmReelSpinNode.rotation.y += delta * 0.45;
     }
 
-    if (characterGroup) {
-        // Phase 1: Walking across from left to right
-        if (isWalking) {
-            currentX += walkSpeed * delta;
-            walkCycleTime += delta * 6.0;
+    // 2. Gentle levitation bobbing & rocking of Clapperboard
+    if (clapperboardGroup) {
+        clapperboardGroup.position.y = -1.0 + Math.sin(elapsed * 1.4) * 0.08;
+        clapperboardGroup.rotation.z = -0.06 + Math.sin(elapsed * 1.0) * 0.02;
+    }
 
-            if (currentX >= targetX) {
-                currentX = targetX;
-                isWalking = false; // reached destination beside login card
-            }
-            characterGroup.position.x = currentX;
-
-            // Character faces rightwards while walking
-            const walkProgress = Math.min(1, Math.max(0, (currentX - startX) / (targetX - startX)));
-            characterGroup.rotation.y = (Math.PI / 2) * (1 - walkProgress * 0.32);
-        } else {
-            // Phase 2: Stopping & smoothly transitioning into Idle animation
-            characterGroup.position.x = targetX;
-
-            // Gradually decrease walk blend to zero (smooth decel over ~0.7 seconds)
-            if (walkBlend > 0) {
-                walkBlend = Math.max(0, walkBlend - delta * 1.8);
-                walkCycleTime += delta * 6.0 * walkBlend;
-            } else {
-                idleTime += delta;
-            }
-
-            // Smoothly rotate character to 3/4 cinematic angle facing the login card
-            const targetRotY = Math.PI * 0.32;
-            characterGroup.rotation.y += (targetRotY - characterGroup.rotation.y) * Math.min(1, delta * 3.0);
-        }
-
-        // Active biomechanical calculations
-        const stride = Math.sin(walkCycleTime) * walkBlend;
-        const bounce = Math.abs(Math.sin(walkCycleTime)) * 0.09 * walkBlend;
-        const breath = Math.sin(idleTime * 2.2) * 0.025 * (1 - walkBlend);
-
-        // 1. Legs Kinetics (Thighs & Bending Knees)
-        leftLegGroup.rotation.x = stride * 0.62;
-        rightLegGroup.rotation.x = -stride * 0.62;
-
-        // Knees bend backward when foot lifts off ground during walking
-        leftLowerLeg.rotation.x = stride < 0 ? (-stride * 0.72) : 0.04;
-        rightLowerLeg.rotation.x = stride > 0 ? (stride * 0.72) : 0.04;
-
-        // 2. Arms Dynamics (Opposing swing during walk, relaxed breathing in idle)
-        leftArmGroup.rotation.x = -stride * 0.52;
-        rightArmGroup.rotation.x = stride * 0.52;
-
-        leftForearm.rotation.x = -Math.max(0, -stride * 0.36);
-        rightForearm.rotation.x = -Math.max(0, stride * 0.36);
-
-        // Lateral arm angle + gentle breathing sway in idle
-        leftArmGroup.rotation.z = 0.12 + (Math.sin(idleTime * 2.2) * 0.015 * (1 - walkBlend));
-        rightArmGroup.rotation.z = -0.12 - (Math.sin(idleTime * 2.2) * 0.015 * (1 - walkBlend));
-
-        // 3. Torso Height & Sway (Step bounce during walk, chest breathing in idle)
-        torsoGroup.position.y = 1.35 + bounce + breath;
-        torsoGroup.rotation.z = Math.sin(walkCycleTime) * 0.035 * walkBlend;
-        torsoGroup.rotation.x = Math.sin(idleTime * 2.2) * 0.012 * (1 - walkBlend);
-
-        // 4. Head and Cap Motion
-        if (headGroup) {
-            // Nodding during walk + interactive cursor tracking + subtle idle look
-            const targetHeadX = (mouseY * 0.18) + (Math.sin(walkCycleTime * 2) * 0.02 * walkBlend);
-            const targetHeadY = (mouseX * 0.28) + (Math.sin(walkCycleTime) * 0.025 * walkBlend) + 0.05;
-            headGroup.rotation.x += (targetHeadX - headGroup.rotation.x) * 0.1;
-            headGroup.rotation.y += (targetHeadY - headGroup.rotation.y) * 0.1;
-            headGroup.position.y = 0.72 + (Math.sin(walkCycleTime * 2) * 0.01 * walkBlend);
-        }
-
-        // 5. Natural Eye Blinking
-        if (eyesGroup) {
-            const blinkTimer = Math.sin(elapsed * 2.6);
-            if (blinkTimer > 0.96) {
-                eyesGroup.scale.y = 0.1;
-            } else {
-                eyesGroup.scale.y = 1.0;
-            }
+    // 3. Projector Beam Intensity Pulse
+    if (projectorBeamGroup) {
+        const pulse = 0.065 + Math.sin(elapsed * 2.5) * 0.015;
+        if (projectorBeamGroup.children[0] && projectorBeamGroup.children[0].material) {
+            projectorBeamGroup.children[0].material.opacity = pulse;
         }
     }
+
+    // 4. Floating Dust Particles Motes Motion
+    if (particlesGeometry) {
+        const positions = particlesGeometry.attributes.position.array;
+        const velocities = particlesGeometry.userData.velocities;
+        for (let i = 0; i < positions.length / 3; i++) {
+            positions[i * 3 + 1] += velocities[i] * delta;
+            // Reset to bottom if floated above top
+            if (positions[i * 3 + 1] > 4.5) {
+                positions[i * 3 + 1] = -4.5;
+            }
+        }
+        particlesGeometry.attributes.position.needsUpdate = true;
+    }
+
+    // 5. Interactive 3D Mouse Parallax
+    const targetCamX = mouseX * 0.7;
+    const targetCamY = 0.5 + (-mouseY * 0.4);
+    camera.position.x += (targetCamX - camera.position.x) * 0.05;
+    camera.position.y += (targetCamY - camera.position.y) * 0.05;
+    camera.lookAt(-1.5, 0.2, 0);
 
     renderer.render(scene, camera);
 }
@@ -541,23 +576,19 @@ function onWindowResize() {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
-
-    if (window.innerWidth < 992) {
-        targetX = -100; // hide on mobile to prevent overlapping login form
-    } else {
-        targetX = -4.5; // positioned on left stage, leaving center logo & title unobstructed
-    }
+    updateStagePosition();
 }
 
 // ==========================================
-// 3. LOGIN FORM PASSWORD TOGGLE
+// 2. LOGIN FORM INTERACTIVITY & VALIDATION
 // ==========================================
 function initLoginForm() {
+    // 1. Password Visibility Toggle
     const toggleBtn = document.getElementById('togglePasswordBtn');
     const pwdInput = document.getElementById('password');
     const toggleIcon = document.getElementById('togglePasswordIcon');
 
-    if (toggleBtn && pwdInput) {
+    if (toggleBtn && pwdInput && toggleIcon) {
         toggleBtn.addEventListener('click', () => {
             if (pwdInput.type === 'password') {
                 pwdInput.type = 'text';
@@ -566,6 +597,26 @@ function initLoginForm() {
                 pwdInput.type = 'password';
                 toggleIcon.classList.replace('fa-eye-slash', 'fa-eye');
             }
+        });
+    }
+
+    // 2. Form Submission Loading Spinner
+    const loginForm = document.getElementById('loginForm');
+    const submitBtn = document.getElementById('submitBtn');
+
+    if (loginForm && submitBtn) {
+        loginForm.addEventListener('submit', (e) => {
+            if (!loginForm.checkValidity()) {
+                loginForm.classList.add('was-validated');
+                return;
+            }
+
+            // Disable button and show spinner
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = `
+                <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                <span>Authenticating...</span>
+            `;
         });
     }
 }

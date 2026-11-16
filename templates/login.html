@@ -41,6 +41,10 @@
 
                         <!-- Header inside card: Clean & Professional -->
                         <div class="text-center mb-4">
+                            <div class="brand-badge-pill mb-2 d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill">
+                                <i class="fa-solid fa-film text-cyan"></i>
+                                <span class="font-outfit fw-bold text-white fs-sm">Cine<span class="text-cyan">Match</span> <span class="badge bg-cyan-subtle text-cyan fs-2xs">AI</span></span>
+                            </div>
                             <h3 class="font-outfit fw-bold text-white mb-1">Welcome Back</h3>
                             <p class="text-secondary fs-xs mb-0">Sign in to discover your next favourite movie.</p>
                         </div>
@@ -134,9 +138,22 @@
         </div>
     </main>
 
+    <!-- Project Team Credits Footer Badge -->
+    <footer class="login-team-footer text-center" aria-label="Project Team Credits">
+        <div class="team-credits-pill">
+            <span class="team-badge-icon"><i class="fa-solid fa-clapperboard text-cyan"></i></span>
+            <span class="team-label text-secondary fs-xs text-uppercase letter-spacing-1 me-2">Project Team:</span>
+            <span class="team-member-name text-white fw-semibold">K.Sainath Reddy</span>
+            <span class="team-sep text-cyan mx-2">&bull;</span>
+            <span class="team-member-name text-white fw-semibold">K.Sarayu Reddy</span>
+            <span class="team-sep text-cyan mx-2">&bull;</span>
+            <span class="team-member-name text-white fw-semibold">S.Surya Teja</span>
+        </div>
+    </footer>
+
     <!-- Three.js (r128 CDN) -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <!-- Custom 3D Character Walking Animation Controller -->
+    <!-- 3D Cinema Movie Scene (Three.js) -->
     <script src="{{ url_for('static', filename='js/login.js') }}"></script>
 </body>
 
