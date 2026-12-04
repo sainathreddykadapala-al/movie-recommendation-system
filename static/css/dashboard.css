@@ -497,3 +497,117 @@
     box-shadow: 0 4px 14px rgba(0, 240, 255, 0.15);
     border: 1px solid rgba(255, 255, 255, 0.1);
 }
+
+/* ----------------------------------------------------
+   Mode Switcher & Discover by Preferences (Mode B)
+   ---------------------------------------------------- */
+.rec-mode-switcher {
+    background: rgba(11, 17, 32, 0.85);
+    border: 1px solid rgba(0, 240, 255, 0.2);
+    border-radius: 50px;
+    padding: 0.35rem;
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+.rec-mode-btn {
+    border-radius: 50px;
+    padding: 0.55rem 1.35rem;
+    font-family: 'Outfit', sans-serif;
+    font-weight: 600;
+    font-size: 0.9rem;
+    color: #94a3b8;
+    background: transparent;
+    border: none;
+    transition: all 0.25s ease;
+}
+
+.rec-mode-btn:hover {
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.05);
+}
+
+.rec-mode-btn.active {
+    background: linear-gradient(135deg, #00f0ff, #0070f3);
+    color: #030712;
+    box-shadow: 0 0 20px rgba(0, 240, 255, 0.35);
+}
+
+.pref-search-card {
+    background: rgba(11, 17, 32, 0.85);
+    backdrop-filter: blur(20px);
+    border: 1px solid rgba(0, 240, 255, 0.28);
+    border-radius: 22px;
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.7), 0 0 28px rgba(0, 240, 255, 0.12);
+}
+
+.pref-chip-btn {
+    background: rgba(15, 23, 42, 0.75);
+    border: 1px solid rgba(0, 240, 255, 0.22);
+    color: #cbd5e1;
+    border-radius: 30px;
+    padding: 0.38rem 0.9rem;
+    font-size: 0.78rem;
+    font-weight: 500;
+    transition: all 0.22s ease;
+    cursor: pointer;
+}
+
+.pref-chip-btn:hover,
+.pref-chip-btn.active {
+    background: rgba(0, 240, 255, 0.16);
+    border-color: var(--cyan-primary);
+    color: var(--cyan-primary);
+    transform: translateY(-1px);
+}
+
+.pref-results-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
+    gap: 1.5rem;
+}
+
+.pref-results-grid .movie-poster-card {
+    flex: unset;
+    max-width: 100%;
+}
+
+.pref-overview-snippet {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    color: #94a3b8;
+    font-size: 0.74rem;
+    line-height: 1.4;
+}
+
+.source-pill-ml {
+    background: rgba(0, 240, 255, 0.12);
+    border: 1px solid rgba(0, 240, 255, 0.35);
+    color: #00f0ff;
+}
+
+.source-pill-api {
+    background: rgba(245, 158, 11, 0.14);
+    border: 1px solid rgba(245, 158, 11, 0.4);
+    color: #fbbf24;
+}
+
+@media (max-width: 576px) {
+    .rec-mode-switcher {
+        border-radius: 16px;
+        width: 100%;
+        justify-content: center;
+    }
+    .rec-mode-btn {
+        flex: 1 1 auto;
+        font-size: 0.82rem;
+        padding: 0.5rem 0.85rem;
+    }
+    .pref-results-grid {
+        grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+        gap: 1rem;
+    }
+}

@@ -26,13 +26,19 @@ except (ImportError, ModuleNotFoundError):
         metadata_service = None
 
 try:
-    from services.json_sanitizer import sanitize_recommendation_response, sanitize_movie_dict
+    from services.json_sanitizer import sanitize_recommendation_response, sanitize_movie_dict, sanitize_value
 except (ImportError, ModuleNotFoundError):
     try:
-        from json_sanitizer import sanitize_recommendation_response, sanitize_movie_dict
+        from json_sanitizer import sanitize_recommendation_response, sanitize_movie_dict, sanitize_value
     except Exception:
         sanitize_recommendation_response = lambda x: x
         sanitize_movie_dict = lambda x: x
+        sanitize_value = lambda x: x
+
+try:
+    from ml.preference_recommender import recommend_by_preferences
+except (ImportError, ModuleNotFoundError):
+    from preference_recommender import recommend_by_preferences
 
 rec_bp = Blueprint('recommendations', __name__)
 
@@ -87,7 +93,10 @@ def recommend():
         popular_suggestions = recommender.get_featured_movies(limit=8)
         for s in popular_suggestions:
             tmdb_service.enrich_movie(s)
-        return render_template('recommend.html', popular_suggestions=popular_suggestions)
+        active_mode = request.args.get('mode', 'similar').strip().lower()
+        if active_mode not in ('similar', 'preferences'):
+            active_mode = 'similar'
+        return render_template('recommend.html', popular_suggestions=popular_suggestions, active_mode=active_mode)
 
     target_identifier = movie_id_param if movie_id_param else query
 
@@ -296,3 +305,64 @@ def api_movie_similar(movie_id=None):
         'count': 0
     }
     return jsonify(sanitize_recommendation_response(error_payload)), 404
+
+
+@rec_bp.route('/api/recommendations/by-preferences', methods=['GET', 'POST', 'OPTIONS'])
+def api_recommendations_by_preferences():
+    """
+    Mode B API Endpoint: Natural-language preference-based movie recommendations.
+    Accepts natural-language query plus optional language, industry, year_from, year_to, and top_n.
+    Independent of Mode A (/api/movies/<id>/similar).
+    """
+    if request.method == 'OPTIONS':
+        return jsonify({'status': 'ok'}), 200
+
+    data = {}
+    if request.is_json:
+        data = request.get_json(silent=True) or {}
+
+    query = (
+        data.get('query')
+        or data.get('preferences')
+        or request.args.get('query')
+        or request.args.get('q')
+        or request.form.get('query')
+        or ''
+    )
+    language = data.get('language') if 'language' in data else (request.args.get('language') or request.form.get('language'))
+    industry = data.get('industry') if 'industry' in data else (request.args.get('industry') or request.form.get('industry'))
+    year_from = data.get('year_from') if 'year_from' in data else (request.args.get('year_from') or request.form.get('year_from'))
+    year_to = data.get('year_to') if 'year_to' in data else (request.args.get('year_to') or request.form.get('year_to'))
+    top_n = data.get('top_n') if 'top_n' in data else (request.args.get('top_n') or request.form.get('top_n') or 12)
+
+    try:
+        result = recommend_by_preferences(
+            query=query,
+            language=language,
+            industry=industry,
+            year_from=year_from,
+            year_to=year_to,
+            top_n=top_n,
+        )
+
+        status_code = int(result.pop('status_code', 200 if result.get('success') else 400))
+
+        # Annotate watchlist membership if user is authenticated
+        user = get_current_user()
+        if user and result.get('recommendations'):
+            watchlist_ids = set(
+                w.movie_id for w in db_session.query(Watchlist.movie_id).filter_by(user_id=user.id).all()
+            )
+            for rec in result['recommendations']:
+                rec['is_in_watchlist'] = (rec.get('id') in watchlist_ids)
+
+        return jsonify(sanitize_value(result)), status_code
+
+    except Exception as e:
+        print(f"[-] Preference recommendation API error: {e}")
+        return jsonify({
+            'success': False,
+            'error': 'An unexpected error occurred while processing your movie preferences. Please try again.',
+            'recommendations': [],
+            'count': 0,
+        }), 500

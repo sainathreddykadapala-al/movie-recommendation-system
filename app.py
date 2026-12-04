@@ -18,6 +18,11 @@ def create_app():
     # Preload recommendation engine models into memory
     print("[*] Pre-warming Recommendation ML Models...")
     MovieRecommender.get_instance()
+    try:
+        from ml.preference_recommender import PreferenceRecommender
+        PreferenceRecommender.get_instance()
+    except Exception as pref_err:
+        print(f"[!] PreferenceRecommender warmup warning: {pref_err}")
 
     # Register Blueprints (with dual-path support for both package structure and root placement)
     try:

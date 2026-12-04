@@ -5,115 +5,301 @@
 {% block content %}
 <div class="container py-4">
 
-    <div class="text-center py-4 mb-4">
-        <div class="hero-badge-pill mb-3 d-inline-flex align-items-center gap-2">
-            <i class="fa-solid fa-wand-magic-sparkles text-cyan"></i>
-            <span>Machine Learning Similarity & Clustering Engine</span>
-        </div>
-        <h1 class="font-outfit fw-bold text-white display-5 mb-2">Find Similar Movies</h1>
-        <p class="hero-sub-title text-secondary fs-6 mb-4 mx-auto" style="max-width: 680px;">
-            Input any film title. Our machine learning pipeline extracts 5,000-dimensional TF-IDF vectors, maps thematic clusters using K-Means, and ranks candidate films via angular Cosine Similarity.
-        </p>
+    {% set is_pref_mode = (active_mode == 'preferences') %}
 
-        <!-- Search Bar with Live Poster Typeahead -->
-        <div class="search-hero-wrapper position-relative mx-auto mb-4">
-            <form action="{{ url_for('recommendations.recommend') }}" method="GET" id="heroSearchForm">
-                <div class="search-bar-glass d-flex align-items-center">
-                    <i class="fa-solid fa-magnifying-glass search-bar-icon text-cyan"></i>
-                    <input type="text" class="search-bar-input" id="globalMovieSearch" name="movie" placeholder="Type a movie title (e.g., Inception, The Dark Knight, Interstellar, Avatar)..." autocomplete="off" required>
-                    <button type="submit" class="btn btn-cyan rounded-pill px-4 py-2 font-outfit fw-semibold search-bar-btn">
-                        <span>Recommend</span>
-                        <i class="fa-solid fa-wand-magic-sparkles ms-1"></i>
-                    </button>
+    <!-- Independent Recommendation Mode Switcher -->
+    <div class="text-center mb-3">
+        <div class="rec-mode-switcher" role="tablist" aria-label="Recommendation Modes">
+            <button type="button"
+                    class="rec-mode-btn {% if not is_pref_mode %}active{% endif %}"
+                    id="tabModeSimilar"
+                    data-rec-mode="similar"
+                    role="tab"
+                    aria-selected="{{ 'false' if is_pref_mode else 'true' }}">
+                <i class="fa-solid fa-film me-1"></i> Similar Movie Recommendations
+            </button>
+            <button type="button"
+                    class="rec-mode-btn {% if is_pref_mode %}active{% endif %}"
+                    id="tabModePreferences"
+                    data-rec-mode="preferences"
+                    role="tab"
+                    aria-selected="{{ 'true' if is_pref_mode else 'false' }}">
+                <i class="fa-solid fa-sparkles me-1"></i> Discover by Preferences
+            </button>
+        </div>
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- MODE A: SIMILAR MOVIE RECOMMENDATIONS (EXISTING FUNCTIONALITY)    -->
+    <!-- ================================================================= -->
+    <div id="modeSimilarPanel" class="{% if is_pref_mode %}d-none{% endif %}">
+        <div class="text-center py-4 mb-4">
+            <div class="hero-badge-pill mb-3 d-inline-flex align-items-center gap-2">
+                <i class="fa-solid fa-wand-magic-sparkles text-cyan"></i>
+                <span>Machine Learning Similarity & Clustering Engine</span>
+            </div>
+            <h1 class="font-outfit fw-bold text-white display-5 mb-2">Find Similar Movies</h1>
+            <p class="hero-sub-title text-secondary fs-6 mb-4 mx-auto" style="max-width: 680px;">
+                Input any film title. Our machine learning pipeline extracts 5,000-dimensional TF-IDF vectors, maps thematic clusters using K-Means, and ranks candidate films via angular Cosine Similarity.
+            </p>
+
+            <!-- Search Bar with Live Poster Typeahead -->
+            <div class="search-hero-wrapper position-relative mx-auto mb-4">
+                <form action="{{ url_for('recommendations.recommend') }}" method="GET" id="heroSearchForm">
+                    <div class="search-bar-glass d-flex align-items-center">
+                        <i class="fa-solid fa-magnifying-glass search-bar-icon text-cyan"></i>
+                        <input type="text" class="search-bar-input" id="globalMovieSearch" name="movie" placeholder="Type a movie title (e.g., Inception, The Dark Knight, Interstellar, Avatar)..." autocomplete="off" required>
+                        <button type="submit" class="btn btn-cyan rounded-pill px-4 py-2 font-outfit fw-semibold search-bar-btn">
+                            <span>Recommend</span>
+                            <i class="fa-solid fa-wand-magic-sparkles ms-1"></i>
+                        </button>
+                    </div>
+                    <div id="heroSearchDropdown" class="search-autocomplete-dropdown text-start shadow-cyan-lg"></div>
+                </form>
+            </div>
+
+            <!-- Quick suggestion pills -->
+            <div class="d-flex flex-wrap justify-content-center align-items-center gap-2 mt-3">
+                <span class="text-secondary fs-xs">Popular starting points:</span>
+                {% for item in popular_suggestions %}
+                    <a href="{{ url_for('recommendations.recommend', movie=item.title) }}" class="btn btn-filter-pill fs-xs">
+                        {{ item.title }}
+                    </a>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Suggested Benchmark Films Grid -->
+        <div class="mb-5">
+            <h4 class="font-outfit fw-bold text-white mb-3 d-flex align-items-center gap-2">
+                <i class="fa-solid fa-fire text-cyan fs-5"></i>
+                <span>Benchmark Training Candidates</span>
+            </h4>
+            <div class="movie-grid-explore">
+                {% for movie in popular_suggestions %}
+                <div class="movie-poster-card" data-movie-id="{{ movie.id }}">
+                    <div class="poster-media position-relative">
+                        <div class="card-rating-badge">
+                            <i class="fa-solid fa-star text-warning me-1"></i>
+                            <span>{{ "%.1f"|format(movie.vote_average) }}</span>
+                        </div>
+
+                        {% if movie.poster_url %}
+                        <img src="{{ movie.poster_url }}" alt="{{ movie.title }}" class="poster-img" loading="lazy" onerror="this.style.display='none'; this.nextElementSibling.classList.remove('d-none');">
+                        {% endif %}
+                        <div class="poster-svg-fallback {% if movie.poster_url %}d-none{% endif %}">
+                            <i class="fa-solid fa-film text-cyan fs-1 mb-2 opacity-50"></i>
+                            <span class="fs-xs fw-bold text-white text-center px-2">{{ movie.title }}</span>
+                        </div>
+
+                        <div class="poster-hover-overlay">
+                            <div class="overlay-actions d-flex flex-column gap-2 p-3 w-100">
+                                <button type="button" class="btn btn-cyan btn-sm rounded-pill w-100 btn-movie-details" data-movie-id="{{ movie.id }}">
+                                    <i class="fa-solid fa-circle-info me-1"></i> Details
+                                </button>
+                                <a href="{{ url_for('recommendations.recommend', movie=movie.title, movie_id=movie.id) }}" class="btn btn-outline-cyan btn-sm rounded-pill w-100">
+                                    <i class="fa-solid fa-wand-magic-sparkles me-1"></i> Run ML Recommender
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="poster-info pt-2 px-1">
+                        <h6 class="poster-title font-outfit text-white text-truncate mb-1" title="{{ movie.title }}">{{ movie.title }}</h6>
+                        <div class="d-flex align-items-center justify-content-between text-secondary fs-2xs mb-1">
+                            <span>{{ movie.release_year }}</span>
+                            <span class="badge bg-dark-subtle text-cyan fs-2xs">Cluster #{{ movie.cluster }}</span>
+                        </div>
+                        <div class="text-secondary fs-2xs text-truncate">{{ movie.genres_str }}</div>
+                    </div>
                 </div>
-                <div id="heroSearchDropdown" class="search-autocomplete-dropdown text-start shadow-cyan-lg"></div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Educational Pipeline Walkthrough Box -->
+        <div class="card bg-card-dark border-subtle rounded-4 p-4 shadow-lg mx-auto" style="max-width: 920px;">
+            <h5 class="font-outfit text-white mb-3 d-flex align-items-center gap-2">
+                <i class="fa-solid fa-brain text-cyan"></i>
+                <span>Machine Learning Algorithm Mechanics</span>
+            </h5>
+            <div class="row g-3 text-secondary fs-xs">
+                <div class="col-md-4">
+                    <div class="p-3 rounded-3 bg-dark-subtle border-subtle h-100">
+                        <div class="text-cyan fw-bold fs-sm mb-1"><i class="fa-solid fa-font me-1"></i> 1. TF-IDF Vectors</div>
+                        <p class="mb-0">Overview, director, cast, genres, and keywords are cleaned and transformed into 5,000-dimensional sparse feature vectors with stop-word filtering.</p>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="p-3 rounded-3 bg-dark-subtle border-subtle h-100">
+                        <div class="text-cyan fw-bold fs-sm mb-1"><i class="fa-solid fa-diagram-project me-1"></i> 2. K-Means Clustering</div>
+                        <p class="mb-0">Unsupervised K-Means groups the 4,800 movies into 12 thematic clusters, narrowing down candidate pools efficiently.</p>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="p-3 rounded-3 bg-dark-subtle border-subtle h-100">
+                        <div class="text-cyan fw-bold fs-sm mb-1"><i class="fa-solid fa-chart-line me-1"></i> 3. Cosine Similarity</div>
+                        <p class="mb-0">Measures the angular cosine similarity between feature vectors to rank top 10 recommendations with full metadata explanations.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- MODE B: FIND MOVIES BASED ON YOUR PREFERENCES                     -->
+    <!-- ================================================================= -->
+    <div id="modePreferencesPanel" class="{% if not is_pref_mode %}d-none{% endif %}">
+        <div class="text-center py-3 mb-4">
+            <div class="hero-badge-pill mb-3 d-inline-flex align-items-center gap-2">
+                <i class="fa-solid fa-comments text-cyan"></i>
+                <span>Find Movies Based on Your Preferences</span>
+            </div>
+            <h1 class="font-outfit fw-bold text-white display-5 mb-2">What are you in the mood for?</h1>
+            <p class="hero-sub-title text-secondary fs-6 mb-4 mx-auto" style="max-width: 720px;">
+                Describe the kind of movie you want in plain words. Our preference-understanding module extracts genres, mood, themes, and language cues, then ranks matching movies using TF-IDF similarity, K-Means clusters, and metadata relevance.
+            </p>
+        </div>
+
+        <!-- Natural-Language Preference Form -->
+        <div class="pref-search-card p-4 mb-4 mx-auto" style="max-width: 980px;">
+            <form id="preferenceSearchForm" novalidate>
+                <div class="mb-3">
+                    <label for="preferenceQueryInput" class="form-label fs-xs text-uppercase letter-spacing-1 text-secondary fw-semibold">
+                        <i class="fa-solid fa-wand-magic-sparkles text-cyan me-1"></i> Your Movie Request
+                    </label>
+                    <div class="search-bar-glass d-flex align-items-center flex-wrap flex-sm-nowrap gap-2" style="border-radius: 18px; padding: 0.5rem 0.65rem 0.5rem 1.15rem;">
+                        <i class="fa-solid fa-sparkles search-bar-icon text-cyan d-none d-sm-inline"></i>
+                        <input type="text"
+                               class="search-bar-input"
+                               id="preferenceQueryInput"
+                               name="query"
+                               placeholder="Tell us what kind of movie you want... e.g. I need a family entertainer with comedy."
+                               autocomplete="off">
+                        <button type="submit" id="prefSearchSubmitBtn" class="btn btn-cyan rounded-pill px-4 py-2 font-outfit fw-semibold search-bar-btn w-100 w-sm-auto">
+                            <i class="fa-solid fa-magnifying-glass me-1"></i> Search Movies
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Example Prompt Chips -->
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-4">
+                    <span class="text-secondary fs-xs fw-semibold me-1">Try an example:</span>
+                    <button type="button" class="pref-chip-btn" data-pref-prompt="I need a family entertainer.">Family Entertainer</button>
+                    <button type="button" class="pref-chip-btn" data-pref-prompt="I want horror movies with suspense.">Horror Night</button>
+                    <button type="button" class="pref-chip-btn" data-pref-prompt="I want romantic comedy movies.">Romantic Comedy</button>
+                    <button type="button" class="pref-chip-btn" data-pref-prompt="I need an action movie with suspense.">Action &amp; Suspense</button>
+                    <button type="button" class="pref-chip-btn" data-pref-prompt="I want emotional family drama movies.">Emotional Drama</button>
+                    <button type="button" class="pref-chip-btn" data-pref-prompt="Suggest science fiction and adventure movies.">Sci-Fi Adventure</button>
+                </div>
+
+                <!-- Optional Language, Industry, and Year Filters -->
+                <div class="row g-3 pt-3 border-top-subtle">
+                    <div class="col-12 col-sm-6 col-lg-3">
+                        <label for="prefLanguageSelect" class="form-label fs-2xs text-uppercase letter-spacing-1 text-secondary fw-semibold">
+                            <i class="fa-solid fa-language text-cyan me-1"></i> Language (Optional)
+                        </label>
+                        <select class="form-select glass-select" id="prefLanguageSelect" name="language">
+                            <option value="all" selected>All Languages</option>
+                            <option value="te">Telugu</option>
+                            <option value="hi">Hindi</option>
+                            <option value="ta">Tamil</option>
+                            <option value="ml">Malayalam</option>
+                            <option value="kn">Kannada</option>
+                            <option value="en">English</option>
+                            <option value="ko">Korean</option>
+                            <option value="ja">Japanese</option>
+                            <option value="other">Other Available Languages</option>
+                        </select>
+                    </div>
+
+                    <div class="col-12 col-sm-6 col-lg-3">
+                        <label for="prefIndustrySelect" class="form-label fs-2xs text-uppercase letter-spacing-1 text-secondary fw-semibold">
+                            <i class="fa-solid fa-clapperboard text-cyan me-1"></i> Industry (Optional)
+                        </label>
+                        <select class="form-select glass-select" id="prefIndustrySelect" name="industry">
+                            <option value="all" selected>All Industries</option>
+                            <option value="tollywood">Tollywood</option>
+                            <option value="bollywood">Bollywood</option>
+                            <option value="kollywood">Kollywood</option>
+                            <option value="mollywood">Mollywood</option>
+                            <option value="sandalwood">Sandalwood</option>
+                            <option value="hollywood">Hollywood</option>
+                            <option value="animation">Animation</option>
+                            <option value="other">Other</option>
+                        </select>
+                    </div>
+
+                    <div class="col-6 col-sm-6 col-lg-3">
+                        <label for="prefYearFrom" class="form-label fs-2xs text-uppercase letter-spacing-1 text-secondary fw-semibold">
+                            <i class="fa-regular fa-calendar me-1 text-cyan"></i> Year From (Optional)
+                        </label>
+                        <input type="number" class="form-control glass-select" id="prefYearFrom" name="year_from" min="1900" max="2035" placeholder="e.g. 2005">
+                    </div>
+
+                    <div class="col-6 col-sm-6 col-lg-3">
+                        <label for="prefYearTo" class="form-label fs-2xs text-uppercase letter-spacing-1 text-secondary fw-semibold">
+                            <i class="fa-regular fa-calendar-check me-1 text-cyan"></i> Year To (Optional)
+                        </label>
+                        <input type="number" class="form-control glass-select" id="prefYearTo" name="year_to" min="1900" max="2035" placeholder="e.g. 2025">
+                    </div>
+                </div>
             </form>
         </div>
 
-        <!-- Quick suggestion pills -->
-        <div class="d-flex flex-wrap justify-content-center align-items-center gap-2 mt-3">
-            <span class="text-secondary fs-xs">Popular starting points:</span>
-            {% for item in popular_suggestions %}
-                <a href="{{ url_for('recommendations.recommend', movie=item.title) }}" class="btn btn-filter-pill fs-xs">
-                    {{ item.title }}
-                </a>
-            {% endfor %}
+        <!-- Loading State -->
+        <div id="prefLoadingState" class="text-center py-5 d-none">
+            <div class="spinner-border text-cyan mb-3" style="width: 3rem; height: 3rem;" role="status">
+                <span class="visually-hidden">Searching movies...</span>
+            </div>
+            <h5 class="text-white font-outfit fw-bold mb-1">Understanding Your Movie Preferences...</h5>
+            <p class="text-secondary fs-sm mb-0">Mapping genres, mood, TF-IDF vectors, and K-Means cluster candidates.</p>
         </div>
-    </div>
 
-    <!-- Suggested Benchmark Films Grid -->
-    <div class="mb-5">
-        <h4 class="font-outfit fw-bold text-white mb-3 d-flex align-items-center gap-2">
-            <i class="fa-solid fa-fire text-cyan fs-5"></i>
-            <span>Benchmark Training Candidates</span>
-        </h4>
-        <div class="movie-grid-explore">
-            {% for movie in popular_suggestions %}
-            <div class="movie-poster-card" data-movie-id="{{ movie.id }}">
-                <div class="poster-media position-relative">
-                    <div class="card-rating-badge">
-                        <i class="fa-solid fa-star text-warning me-1"></i>
-                        <span>{{ "%.1f"|format(movie.vote_average) }}</span>
-                    </div>
-
-                    {% if movie.poster_url %}
-                    <img src="{{ movie.poster_url }}" alt="{{ movie.title }}" class="poster-img" loading="lazy" onerror="this.style.display='none'; this.nextElementSibling.classList.remove('d-none');">
-                    {% endif %}
-                    <div class="poster-svg-fallback {% if movie.poster_url %}d-none{% endif %}">
-                        <i class="fa-solid fa-film text-cyan fs-1 mb-2 opacity-50"></i>
-                        <span class="fs-xs fw-bold text-white text-center px-2">{{ movie.title }}</span>
-                    </div>
-
-                    <div class="poster-hover-overlay">
-                        <div class="overlay-actions d-flex flex-column gap-2 p-3 w-100">
-                            <button type="button" class="btn btn-cyan btn-sm rounded-pill w-100 btn-movie-details" data-movie-id="{{ movie.id }}">
-                                <i class="fa-solid fa-circle-info me-1"></i> Details
-                            </button>
-                            <a href="{{ url_for('recommendations.recommend', movie=movie.title, movie_id=movie.id) }}" class="btn btn-outline-cyan btn-sm rounded-pill w-100">
-                                <i class="fa-solid fa-wand-magic-sparkles me-1"></i> Run ML Recommender
-                            </a>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="poster-info pt-2 px-1">
-                    <h6 class="poster-title font-outfit text-white text-truncate mb-1" title="{{ movie.title }}">{{ movie.title }}</h6>
-                    <div class="d-flex align-items-center justify-content-between text-secondary fs-2xs mb-1">
-                        <span>{{ movie.release_year }}</span>
-                        <span class="badge bg-dark-subtle text-cyan fs-2xs">Cluster #{{ movie.cluster }}</span>
-                    </div>
-                    <div class="text-secondary fs-2xs text-truncate">{{ movie.genres_str }}</div>
-                </div>
-            </div>
-            {% endfor %}
+        <!-- Error State -->
+        <div id="prefErrorState" class="card bg-card-dark border-danger-subtle rounded-4 p-4 text-center mx-auto mb-4 d-none" style="max-width: 720px;">
+            <i class="fa-solid fa-triangle-exclamation text-warning fs-2 mb-2"></i>
+            <h5 class="font-outfit text-white fw-bold mb-1">Could Not Process Request</h5>
+            <p class="text-secondary fs-sm mb-0" id="prefErrorMessage">Please enter what kind of movie you want.</p>
         </div>
-    </div>
 
-    <!-- Educational Pipeline Walkthrough Box -->
-    <div class="card bg-card-dark border-subtle rounded-4 p-4 shadow-lg mx-auto" style="max-width: 920px;">
-        <h5 class="font-outfit text-white mb-3 d-flex align-items-center gap-2">
-            <i class="fa-solid fa-brain text-cyan"></i>
-            <span>Machine Learning Algorithm Mechanics</span>
-        </h5>
-        <div class="row g-3 text-secondary fs-xs">
-            <div class="col-md-4">
-                <div class="p-3 rounded-3 bg-dark-subtle border-subtle h-100">
-                    <div class="text-cyan fw-bold fs-sm mb-1"><i class="fa-solid fa-font me-1"></i> 1. TF-IDF Vectors</div>
-                    <p class="mb-0">Overview, director, cast, genres, and keywords are cleaned and transformed into 5,000-dimensional sparse feature vectors with stop-word filtering.</p>
+        <!-- Empty State -->
+        <div id="prefEmptyState" class="card bg-card-dark border-subtle rounded-4 p-5 text-center mx-auto mb-4 d-none" style="max-width: 720px;">
+            <i class="fa-solid fa-film-slash text-cyan fs-1 mb-3 opacity-75"></i>
+            <h4 class="font-outfit text-white fw-bold mb-2">No Matching Movies Found</h4>
+            <p class="text-secondary fs-sm mb-3" id="prefEmptyMessage">
+                No sufficiently relevant movies matched your preferences and selected filters.
+            </p>
+            <div>
+                <button type="button" class="btn btn-outline-cyan btn-sm rounded-pill px-4" id="prefResetFiltersBtn">
+                    <i class="fa-solid fa-rotate-left me-1"></i> Clear Optional Filters
+                </button>
+            </div>
+        </div>
+
+        <!-- Results Section -->
+        <div id="prefResultsSection" class="d-none">
+            <!-- Transparent Parsed Intent & Source Diagnostics Banner -->
+            <div class="rec-controls-card p-3 mb-4 rounded-4 bg-card-dark border border-cyan-subtle">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2 pb-2 border-bottom-subtle">
+                    <div>
+                        <h4 class="font-outfit fw-bold text-white mb-0 d-flex align-items-center gap-2">
+                            <i class="fa-solid fa-wand-magic-sparkles text-cyan"></i>
+                            <span>Recommended Movies for You</span>
+                        </h4>
+                        <span class="text-secondary fs-xs" id="prefSourceLabel">Ranked by weighted content &amp; metadata relevance</span>
+                    </div>
+                    <span class="badge bg-cyan-subtle text-cyan border border-cyan-subtle fs-xs px-3 py-2 rounded-pill" id="prefCountBadge">
+                        0 Movies
+                    </span>
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-2 fs-2xs" id="prefParsedSummary">
+                    <!-- Populated dynamically with extracted genres, moods, language, cluster -->
                 </div>
             </div>
-            <div class="col-md-4">
-                <div class="p-3 rounded-3 bg-dark-subtle border-subtle h-100">
-                    <div class="text-cyan fw-bold fs-sm mb-1"><i class="fa-solid fa-diagram-project me-1"></i> 2. K-Means Clustering</div>
-                    <p class="mb-0">Unsupervised K-Means groups the 4,800 movies into 12 thematic clusters, narrowing down candidate pools efficiently.</p>
-                </div>
-            </div>
-            <div class="col-md-4">
-                <div class="p-3 rounded-3 bg-dark-subtle border-subtle h-100">
-                    <div class="text-cyan fw-bold fs-sm mb-1"><i class="fa-solid fa-chart-line me-1"></i> 3. Cosine Similarity</div>
-                    <p class="mb-0">Measures the angular cosine similarity between feature vectors to rank top 10 recommendations with full metadata explanations.</p>
-                </div>
-            </div>
+
+            <!-- Preference Recommendation Cards Grid -->
+            <div id="prefResultsGrid" class="pref-results-grid mb-5"></div>
         </div>
     </div>
 

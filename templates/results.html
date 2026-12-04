@@ -75,6 +75,9 @@
                     <a href="{{ url_for('recommendations.recommend') }}" class="btn btn-outline-cyan-subtle btn-sm rounded-pill px-4">
                         <i class="fa-solid fa-magnifying-glass me-1"></i> Search Another Movie
                     </a>
+                    <a href="{{ url_for('recommendations.recommend', mode='preferences') }}" class="btn btn-outline-cyan btn-sm rounded-pill px-4">
+                        <i class="fa-solid fa-sparkles me-1"></i> Discover by Preferences
+                    </a>
                     <a href="{{ url_for('main.explore') }}" class="btn btn-dark-subtle btn-sm rounded-pill px-4 text-light">
                         <i class="fa-solid fa-compass me-1"></i> Browse Catalog
                     </a>

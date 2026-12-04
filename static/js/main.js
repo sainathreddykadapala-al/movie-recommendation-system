@@ -15,6 +15,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initMovieDetailModals();
     initWatchlistButtons();
     initSimilarMovieFeature();
+    initPreferenceRecommendations();
 });
 
 // ==========================================================================
@@ -914,4 +915,275 @@ function escapeHtml(text) {
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;")
         .replace(/'/g, "&#039;");
+}
+
+// ==========================================================================
+// 7. MODE B: DISCOVER BY PREFERENCES (NATURAL-LANGUAGE RECOMMENDATIONS)
+// ==========================================================================
+function initPreferenceRecommendations() {
+    const tabSimilar = document.getElementById('tabModeSimilar');
+    const tabPrefs = document.getElementById('tabModePreferences');
+    const panelSimilar = document.getElementById('modeSimilarPanel');
+    const panelPrefs = document.getElementById('modePreferencesPanel');
+    const prefForm = document.getElementById('preferenceSearchForm');
+
+    if (!tabSimilar || !tabPrefs || !panelSimilar || !panelPrefs || !prefForm) return;
+
+    function switchMode(mode) {
+        const isPrefs = (mode === 'preferences');
+        tabSimilar.classList.toggle('active', !isPrefs);
+        tabPrefs.classList.toggle('active', isPrefs);
+        tabSimilar.setAttribute('aria-selected', String(!isPrefs));
+        tabPrefs.setAttribute('aria-selected', String(isPrefs));
+        panelSimilar.classList.toggle('d-none', isPrefs);
+        panelPrefs.classList.toggle('d-none', !isPrefs);
+    }
+
+    tabSimilar.addEventListener('click', () => switchMode('similar'));
+    tabPrefs.addEventListener('click', () => switchMode('preferences'));
+
+    const queryInput = document.getElementById('preferenceQueryInput');
+    const langSelect = document.getElementById('prefLanguageSelect');
+    const indSelect = document.getElementById('prefIndustrySelect');
+    const yearFromInput = document.getElementById('prefYearFrom');
+    const yearToInput = document.getElementById('prefYearTo');
+    const submitBtn = document.getElementById('prefSearchSubmitBtn');
+
+    const loadingEl = document.getElementById('prefLoadingState');
+    const errorEl = document.getElementById('prefErrorState');
+    const errorMsgEl = document.getElementById('prefErrorMessage');
+    const emptyEl = document.getElementById('prefEmptyState');
+    const emptyMsgEl = document.getElementById('prefEmptyMessage');
+    const resultsSection = document.getElementById('prefResultsSection');
+    const resultsGrid = document.getElementById('prefResultsGrid');
+    const countBadge = document.getElementById('prefCountBadge');
+    const sourceLabelEl = document.getElementById('prefSourceLabel');
+    const parsedSummaryEl = document.getElementById('prefParsedSummary');
+    const resetFiltersBtn = document.getElementById('prefResetFiltersBtn');
+
+    // Example prompt chips populate the input field on click
+    document.querySelectorAll('.pref-chip-btn[data-pref-prompt]').forEach(chip => {
+        chip.addEventListener('click', () => {
+            const promptText = chip.getAttribute('data-pref-prompt') || '';
+            if (queryInput) {
+                queryInput.value = promptText;
+                queryInput.focus();
+            }
+            document.querySelectorAll('.pref-chip-btn').forEach(c => c.classList.remove('active'));
+            chip.classList.add('active');
+        });
+    });
+
+    if (resetFiltersBtn) {
+        resetFiltersBtn.addEventListener('click', () => {
+            if (langSelect) langSelect.value = 'all';
+            if (indSelect) indSelect.value = 'all';
+            if (yearFromInput) yearFromInput.value = '';
+            if (yearToInput) yearToInput.value = '';
+            runPreferenceSearch();
+        });
+    }
+
+    prefForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        runPreferenceSearch();
+    });
+
+    function setState(stateName) {
+        if (loadingEl) loadingEl.classList.toggle('d-none', stateName !== 'loading');
+        if (errorEl) errorEl.classList.toggle('d-none', stateName !== 'error');
+        if (emptyEl) emptyEl.classList.toggle('d-none', stateName !== 'empty');
+        if (resultsSection) resultsSection.classList.toggle('d-none', stateName !== 'results');
+    }
+
+    function runPreferenceSearch() {
+        const query = queryInput ? queryInput.value.trim() : '';
+        if (!query) {
+            if (errorMsgEl) errorMsgEl.textContent = 'Please tell us what kind of movie you want or click one of the example mood chips.';
+            setState('error');
+            return;
+        }
+
+        const payload = {
+            query: query,
+            language: langSelect ? langSelect.value : 'all',
+            industry: indSelect ? indSelect.value : 'all',
+            year_from: yearFromInput && yearFromInput.value.trim() ? yearFromInput.value.trim() : null,
+            year_to: yearToInput && yearToInput.value.trim() ? yearToInput.value.trim() : null,
+            top_n: 12
+        };
+
+        setState('loading');
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status"></span> Searching...';
+        }
+
+        const apiBase = (window.CINEMATCH_API_BASE || '').replace(/\/+$/, '');
+        fetch(`${apiBase}/api/recommendations/by-preferences`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: JSON.stringify(payload)
+        })
+        .then(async res => {
+            let data = null;
+            try {
+                data = await res.json();
+            } catch (parseErr) {
+                console.error('Preference API non-JSON error:', parseErr);
+            }
+            return { ok: res.ok, status: res.status, data: data };
+        })
+        .then(({ ok, status, data }) => {
+            if (!data || !data.success) {
+                const msg = (data && data.error) ? data.error : `Unable to process preference request (Status: ${status}).`;
+                if (errorMsgEl) errorMsgEl.textContent = msg;
+                setState('error');
+                return;
+            }
+
+            const recs = data.recommendations || [];
+            if (recs.length === 0) {
+                if (emptyMsgEl) {
+                    emptyMsgEl.textContent = data.message || 'No sufficiently relevant movies matched your preferences. Try adjusting your filters or adding more detail.';
+                }
+                setState('empty');
+                return;
+            }
+
+            renderPreferenceResults(data);
+            setState('results');
+        })
+        .catch(err => {
+            console.error('Preference recommendation error:', err);
+            if (errorMsgEl) errorMsgEl.textContent = err.message || 'Connection error while searching movies. Please try again.';
+            setState('error');
+        })
+        .finally(() => {
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = '<i class="fa-solid fa-magnifying-glass me-1"></i> Search Movies';
+            }
+        });
+    }
+
+    function renderPreferenceResults(data) {
+        const recs = data.recommendations || [];
+        const parsed = data.parsed_preferences || {};
+        const pipe = data.pipeline_info || {};
+
+        if (countBadge) countBadge.textContent = `${recs.length} ${recs.length === 1 ? 'Movie' : 'Movies'}`;
+        if (sourceLabelEl) {
+            sourceLabelEl.textContent = data.source_label || 'Ranked by weighted content & metadata relevance';
+        }
+
+        // Render transparent parsed intent summary chips
+        if (parsedSummaryEl) {
+            const tags = [];
+            (parsed.primary_genres || []).forEach(g => {
+                tags.push(`<span class="badge bg-cyan-subtle text-cyan border border-cyan-subtle rounded-pill px-2 py-1"><i class="fa-solid fa-tag me-1"></i>${escapeHtml(g)}</span>`);
+            });
+            (parsed.secondary_genres || []).forEach(g => {
+                tags.push(`<span class="badge bg-dark-subtle text-light border border-subtle rounded-pill px-2 py-1">+ ${escapeHtml(g)}</span>`);
+            });
+            (parsed.moods || []).slice(0, 3).forEach(m => {
+                tags.push(`<span class="badge bg-primary-subtle text-info rounded-pill px-2 py-1">Mood: ${escapeHtml(m)}</span>`);
+            });
+            if (parsed.language) {
+                tags.push(`<span class="badge bg-dark-subtle text-cyan border border-cyan-subtle rounded-pill px-2 py-1"><i class="fa-solid fa-language me-1"></i>${escapeHtml(parsed.language)}</span>`);
+            }
+            if (parsed.industry) {
+                tags.push(`<span class="badge bg-dark-subtle text-warning border border-subtle rounded-pill px-2 py-1"><i class="fa-solid fa-clapperboard me-1"></i>${escapeHtml(parsed.industry.toUpperCase())}</span>`);
+            }
+            if (parsed.year_from || parsed.year_to) {
+                const yrLabel = `${parsed.year_from || 'Any'} – ${parsed.year_to || 'Present'}`;
+                tags.push(`<span class="badge bg-dark-subtle text-light border border-subtle rounded-pill px-2 py-1"><i class="fa-regular fa-calendar me-1"></i>${escapeHtml(yrLabel)}</span>`);
+            }
+            if (pipe.predicted_cluster !== null && pipe.predicted_cluster !== undefined) {
+                tags.push(`<span class="badge bg-dark-subtle text-secondary border border-subtle rounded-pill px-2 py-1">K-Means Cluster #${pipe.predicted_cluster}${pipe.cluster_expanded ? ' + Expanded' : ''}</span>`);
+            }
+            parsedSummaryEl.innerHTML = tags.join('');
+        }
+
+        if (!resultsGrid) return;
+        resultsGrid.innerHTML = '';
+
+        recs.forEach(rec => {
+            const card = document.createElement('div');
+            card.className = 'movie-poster-card';
+            card.setAttribute('data-movie-id', rec.id);
+
+            const posterSrc = rec.poster_url || (rec.poster_path ? (rec.poster_path.startsWith('http') ? rec.poster_path : 'https://image.tmdb.org/t/p/w500' + rec.poster_path) : '');
+            const hasPoster = Boolean(posterSrc);
+            const relScore = rec.relevance_score ? `${Number(rec.relevance_score).toFixed(1)}% Relevance` : 'Relevant Match';
+            const isSaved = Boolean(rec.is_in_watchlist);
+            const genresStr = Array.isArray(rec.genres) ? rec.genres.join(', ') : (rec.genres_str || rec.genres || 'General');
+            const isApiResult = rec.source_type === 'tmdb_discovery';
+            const sourcePillClass = isApiResult ? 'source-pill-api' : 'source-pill-ml';
+            const sourcePillText = isApiResult ? 'TMDB API' : 'ML Engine';
+
+            card.innerHTML = `
+                <div class="poster-media poster-frame position-relative">
+                    <div class="card-rating-badge">
+                        <i class="fa-solid fa-star text-warning me-1"></i>
+                        <span>${rec.vote_average ? Number(rec.vote_average).toFixed(1) : '0.0'}</span>
+                    </div>
+                    <div class="similarity-badge" title="Content & Metadata Relevance Score">
+                        <i class="fa-solid fa-bullseye me-1"></i> ${relScore}
+                    </div>
+                    ${hasPoster
+                        ? `<img src="${posterSrc}" alt="${escapeHtml(rec.title)}" class="poster-img" loading="lazy" onerror="this.style.display='none'; this.nextElementSibling.classList.remove('d-none');">`
+                        : ''}
+                    <div class="poster-svg-fallback ${hasPoster ? 'd-none' : ''}">
+                        <i class="fa-solid fa-film text-cyan fs-1 mb-2 opacity-50"></i>
+                        <span class="fs-xs fw-bold text-white text-center px-2">${escapeHtml(rec.title)}</span>
+                    </div>
+                    <div class="poster-hover-overlay">
+                        <div class="overlay-actions d-flex flex-column gap-2 p-3 w-100">
+                            <button type="button" class="btn btn-cyan btn-sm rounded-pill w-100 btn-movie-details" data-movie-id="${rec.id}">
+                                <i class="fa-solid fa-circle-info me-1"></i> View Details
+                            </button>
+                            <button type="button" class="btn ${isSaved ? 'btn-success' : 'btn-outline-light'} btn-sm rounded-pill w-100 btn-watchlist-toggle"
+                                    data-movie-id="${rec.id}"
+                                    data-poster-path="${rec.poster_path || ''}"
+                                    data-is-added="${isSaved ? 'true' : 'false'}">
+                                <i class="${isSaved ? 'fa-solid' : 'fa-regular'} fa-bookmark me-1"></i>
+                                ${isSaved ? 'Saved' : 'Watchlist'}
+                            </button>
+                            <button type="button" class="btn btn-outline-cyan btn-sm rounded-pill w-100 btn-movie-similar"
+                                    data-movie-id="${rec.id}"
+                                    data-movie-title="${escapeHtml(rec.title)}">
+                                <i class="fa-solid fa-wand-magic-sparkles me-1"></i> Similar
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="poster-info pt-2 px-2 pb-2 d-flex flex-column gap-1 flex-grow-1">
+                    <h6 class="poster-title font-outfit text-white text-truncate mb-0" title="${escapeHtml(rec.title)}">${escapeHtml(rec.title)}</h6>
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-1 text-secondary fs-2xs">
+                        <span>
+                            <span class="badge bg-primary-subtle text-cyan border border-cyan-subtle fs-3xs me-1">${escapeHtml(rec.language_name || 'Cinema')}</span>
+                            ${rec.release_year || 'N/A'}
+                        </span>
+                        <span class="badge ${sourcePillClass} rounded-pill fs-3xs px-2 py-0">${sourcePillText}</span>
+                    </div>
+                    <div class="text-secondary fs-3xs text-truncate" title="${escapeHtml(genresStr)}">${escapeHtml(genresStr)}</div>
+                    ${rec.overview ? `<p class="pref-overview-snippet mb-1">${escapeHtml(rec.overview)}</p>` : ''}
+                    ${rec.explanation ? `
+                    <div class="movie-explanation-box fs-3xs mt-auto">
+                        <i class="fa-solid fa-lightbulb text-cyan me-1"></i>
+                        <span>${escapeHtml(rec.explanation)}</span>
+                    </div>` : ''}
+                </div>
+            `;
+            resultsGrid.appendChild(card);
+
+            if (!hasPoster && rec.id) {
+                resolveMoviePosterAsync(card, rec.id, rec.title);
+            }
+        });
+    }
 }
